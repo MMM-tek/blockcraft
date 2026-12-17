@@ -1,7 +1,7 @@
 /* ============================================================
  * resourcepack.js — carga texturas vanilla legales desde el repo oficial
  * Mojang/bedrock-samples (vía jsDelivr CDN). Las texturas se aplican al atlas.
- * Carga en paralelo, con progreso y auto-aplicación.
+ * Carga en paralelo, con progreso y auto-aplicación. Incluye redstone.
  * ============================================================ */
 (function (root) {
   const BC = (root.BC = root.BC || {});
@@ -23,9 +23,26 @@
     glass: 'glass.png',
     glowstone: 'glowstone.png',
     obsidian: 'obsidian.png',
+    rblock: 'redstone_block.png',
+    lamp_off: 'redstone_lamp_off.png',
+    piston_side: 'piston_side.png',
+    piston_top: 'piston_top_normal.png',
+    piston_top_sticky: 'piston_top_sticky.png',
+    piston_bottom: 'piston_bottom.png',
+    door: 'door_wood_lower.png',
+    door_lower: 'door_wood_lower.png',
+    redstone_torch_on: 'redstone_torch_on.png',
+    redstone_torch_off: 'redstone_torch_off.png',
+    lever: 'lever.png',
+    repeater_off: 'repeater_off.png',
+    repeater_on: 'repeater_on.png',
+    comparator_off: 'comparator_off.png',
+    comparator_on: 'comparator_on.png',
+    dust_cross: 'redstone_dust_cross.png',
+    dust_line: 'redstone_dust_line.png',
   };
 
-  let cachedImages = null; // cache para reaplicar sin re-descargar
+  let cachedImages = null;
 
   function loadImage(url) {
     return new Promise((resolve, reject) => {
@@ -37,7 +54,6 @@
     });
   }
 
-  /** Descarga las texturas vanilla en paralelo y las aplica al atlas */
   BC.loadVanillaTextures = async (onProgress) => {
     if (cachedImages && Object.keys(cachedImages).length) {
       if (onProgress) onProgress(Object.keys(MAP).length, Object.keys(MAP).length);
@@ -73,7 +89,6 @@
     return false;
   };
 
-  /** Pinta imágenes cargadas sobre el atlas y marca la textura como dirty */
   BC.applyImagesToAtlas = (images) => {
     if (!BC.atlas || !BC.atlas.canvas) return;
     const c = BC.atlas.canvas, g = c.getContext('2d');
@@ -92,7 +107,6 @@
     }
   };
 
-  /** Carga automática al arrancar (llamada desde UI) */
   BC.autoLoadVanilla = async (onProgress) => {
     return BC.loadVanillaTextures(onProgress);
   };
