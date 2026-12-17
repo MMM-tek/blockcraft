@@ -68,7 +68,9 @@
     });
     const tex = new THREE.CanvasTexture(c);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    return { canvas: c, texture: tex, uv: (n) => map[n] };
+    const atlas = { canvas: c, texture: tex, uv: (n) => map[n] };
+    BC.atlas = atlas;
+    return atlas;
   };
 
   /** Geometría de caja w×h×d (en bloques) con UV recortadas del azulejo (para piezas finas) */
