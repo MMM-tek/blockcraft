@@ -23,6 +23,8 @@
       $('numDur').value = this.duration;
       new ResizeObserver(() => { this.tlDirty = true; }).observe($('tlWrap'));
       requestAnimationFrame((t) => this.mainLoop(t));
+      // Carga automática de texturas vanilla al arrancar
+      setTimeout(() => this.loadVanillaAuto(), 50);
     },
 
     mainLoop(now) {
@@ -60,6 +62,35 @@
       document.querySelectorAll('#toolbar button').forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
       this.view.setGhost(null); this.view.setMarker(null); $('blockHint').textContent = this.tr('tool.' + t + '.tip');
     },
+    /** Carga automática de texturas vanilla con feedback visual */
+    async loadVanillaAuto() {
+      const btn = $('btnVanilla');
+      const orig = btn ? btn.textContent : '';
+      if (btn) btn.disabled = true;
+      this.toast('t.vanilla');
+      try {
+        const ok = await BC.loadVanillaTextures((done, total) => {
+          const pct = Math.round((done / total) * 100);
+          if (btn) btn.textContent = this.tr('vanilla') + ' ' + pct + '%';
+        });
+        this.toast(ok ? 't.vanillaDone' : 't.vanillaFail');
+        if (ok) {
+          this.buildPalette();
+          BC.i18n.apply(); // restaurar textos traducidos
+          if (this.view) this.view.syncWorld();
+          if (this.world) this.world.allDirty = true;
+        }
+      } catch (err) {
+        console.error(err);
+        this.toast('t.vanillaFail');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = this.tr('vanilla');
+        }
+      }
+    },
+
     /** Orientación para un bloque: manual (tecla R) o la de la cámara */
     facingFor(type) {
       const d = B[type], f = this.rotManual;
@@ -341,24 +372,8 @@
         catch (err) { console.error(err); } finally { busy(false); this.stop(); }
       };
 
-      // Texturas vanilla
-      $('btnVanilla').onclick = async () => {
-        const btn = $('btnVanilla');
-        btn.disabled = true;
-        this.toast('t.vanilla');
-        try {
-          const ok = await BC.loadVanillaTextures((done, total) => {
-            // optional progress, can update toast or button text
-          });
-          this.toast(ok ? 't.vanillaDone' : 't.vanillaFail');
-          if (ok && this.view) this.view.syncWorld();
-        } catch (err) {
-          console.error(err);
-          this.toast('t.vanillaFail');
-        } finally {
-          btn.disabled = false;
-        }
-      };
+      // Texturas vanilla (también se cargan solas al arrancar)
+      $('btnVanilla').onclick = () => this.loadVanillaAuto();
 
       // Teclado
       addEventListener('keydown', (e) => {
