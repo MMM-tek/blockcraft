@@ -1,0 +1,8 @@
+{
+  "name": "blockcraft-studio",
+  "version": "1.0.0",
+  "description": "Editor de animaciones 3D con bloques, redstone funcional y personajes (Three.js)",
+  "private": true,
+  "scripts": { "test": "node tests/redstone.test.js" },
+  "license": "MIT"
+}

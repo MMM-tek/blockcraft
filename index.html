@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockcraft Studio</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><span class="logo"></span>Blockcraft Studio</div>
+  <button id="btnNew" data-i18n="new"></button>
+  <button id="btnSave" data-i18n="save"></button>
+  <button id="btnLoad" data-i18n="load"></button>
+  <input type="file" id="fileLoad" accept=".json,application/json" hidden>
+  <button id="btnExport" class="accent" data-i18n="export"></button>
+  <span class="spacer"></span>
+  <label class="chk" data-i18n-title="live.tip"><input type="checkbox" id="chkLive" checked><span data-i18n="live"></span></label>
+  <label class="chk"><input type="checkbox" id="chkGrid" checked><span data-i18n="grid"></span></label>
+  <label class="chk" data-i18n-title="signals.tip"><input type="checkbox" id="chkSignals"><span data-i18n="signals"></span></label>
+  <select id="selLang" aria-label="Language"><option value="es">Español</option><option value="en">English</option></select>
+  <button id="btnHelp" data-i18n-title="help">?</button>
+</header>
+
+<div id="main">
+  <aside id="side">
+    <nav class="tabs">
+      <button data-tab="blocks" class="active" data-i18n="tab.blocks"></button>
+      <button data-tab="chars" data-i18n="tab.chars"></button>
+    </nav>
+
+    <div id="tab-blocks" class="tabpane">
+      <div id="palette"></div>
+      <div class="row"><button id="btnRotate" data-i18n="rotate"></button><span id="rotLabel" class="muted"></span></div>
+      <p id="blockHint" class="hint"></p>
+    </div>
+
+    <div id="tab-chars" class="tabpane" hidden>
+      <button id="btnAddChar" class="accent wide" data-i18n="char.add"></button>
+      <ul id="charList"></ul>
+      <div id="charPanel" hidden>
+        <label class="field"><span data-i18n="char.name"></span><input id="charName" type="text"></label>
+        <label class="field"><span data-i18n="char.preset"></span><select id="charPreset"></select></label>
+        <div class="colors">
+          <label><input type="color" id="colSkin"><span data-i18n="col.skin"></span></label>
+          <label><input type="color" id="colHair"><span data-i18n="col.hair"></span></label>
+          <label><input type="color" id="colShirt"><span data-i18n="col.shirt"></span></label>
+          <label><input type="color" id="colPants"><span data-i18n="col.pants"></span></label>
+        </div>
+        <div class="row"><button id="btnSkinFile" data-i18n="char.upload"></button><input type="file" id="skinFile" accept="image/png" hidden>
+          <button id="btnDelChar" class="danger" data-i18n="char.delete"></button></div>
+        <h4 data-i18n="char.animate"></h4>
+        <label class="field"><span data-i18n="char.wpAnim"></span><select id="wpAnim"></select></label>
+        <p class="hint" data-i18n="char.animHint"></p>
+        <div id="kfPanel" hidden>
+          <h4 data-i18n="kf.title"></h4>
+          <div class="grid2">
+            <label class="field"><span data-i18n="kf.time"></span><input type="number" id="kfTime" step="0.05" min="0"></label>
+            <label class="field"><span data-i18n="kf.anim"></span><select id="kfAnim"></select></label>
+            <label class="field"><span>X</span><input type="number" id="kfX" step="0.5"></label>
+            <label class="field"><span>Y</span><input type="number" id="kfY" step="0.5"></label>
+            <label class="field"><span>Z</span><input type="number" id="kfZ" step="0.5"></label>
+          </div>
+          <button id="btnDelKf" class="danger" data-i18n="kf.delete"></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="viewport">
+    <canvas id="cv"></canvas>
+    <div id="toolbar">
+      <button data-tool="build" data-i18n="tool.build" data-i18n-title="tool.build.tip"></button>
+      <button data-tool="remove" data-i18n="tool.remove" data-i18n-title="tool.remove.tip"></button>
+      <button data-tool="use" data-i18n="tool.use" data-i18n-title="tool.use.tip"></button>
+      <button data-tool="probe" data-i18n="tool.probe" data-i18n-title="tool.probe.tip"></button>
+      <button data-tool="waypoint" data-i18n="tool.waypoint" data-i18n-title="tool.waypoint.tip"></button>
+      <button data-tool="action" data-i18n="tool.action" data-i18n-title="tool.action.tip"></button>
+    </div>
+    <div id="hud"></div>
+    <div id="toast"></div>
+  </section>
+</div>
+
+<footer id="bottom">
+  <div id="transport">
+    <button id="btnStop" data-i18n-title="tr.stop">⏹</button>
+    <button id="btnStepBack" data-i18n-title="tr.stepBack">⏮</button>
+    <button id="btnPlay" class="accent" data-i18n-title="tr.play">▶</button>
+    <button id="btnStep" data-i18n-title="tr.step">⏭</button>
+    <button id="btnStep2" data-i18n-title="tr.step2">⏭⏭</button>
+    <span id="timeLabel" class="time">0.00s · tick 0</span>
+    <span id="modeLabel" class="badge"></span>
+    <span class="spacer"></span>
+    <label class="chk" data-i18n-title="rec.tip"><input type="checkbox" id="chkRec"><span class="rec" data-i18n="rec"></span></label>
+    <label class="chk"><input type="checkbox" id="chkLoop"><span data-i18n="loop"></span></label>
+    <label class="inl"><span data-i18n="speed"></span>
+      <select id="selSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label class="inl"><span data-i18n="duration"></span><input type="number" id="numDur" min="2" max="300" step="1" value="30"></label>
+    <label class="inl"><span data-i18n="zoom"></span><input type="range" id="rngZoom" min="15" max="240" value="60"></label>
+  </div>
+  <div id="tlWrap"><div id="tlLabels"></div><canvas id="tlCanvas"></canvas></div>
+</footer>
+
+<dialog id="dlgExport">
+  <h3 data-i18n="export.title"></h3>
+  <div class="grid2">
+    <label class="field"><span data-i18n="export.fps"></span><select id="expFps"><option>10</option><option selected>15</option><option>24</option><option>30</option></select></label>
+    <label class="field"><span data-i18n="export.size"></span><select id="expSize"><option value="640x360">640×360</option><option value="960x540" selected>960×540</option><option value="1280x720">1280×720</option><option value="1920x1080">1920×1080</option></select></label>
+    <label class="field"><span data-i18n="export.format"></span><select id="expFmt"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
+  </div>
+  <p class="hint" data-i18n="export.hint"></p>
+  <progress id="expProg" value="0" max="1" hidden></progress>
+  <div class="row end">
+    <button id="expFrames" class="accent" data-i18n="export.frames"></button>
+    <button id="expVideo" class="accent" data-i18n="export.video"></button>
+    <button id="expClose" data-i18n="export.close"></button>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp">
+  <h3 data-i18n="help.title"></h3>
+  <div id="helpBody" data-i18n-html="help.body"></div>
+  <div class="row end"><button id="helpClose" class="accent" data-i18n="export.close"></button></div>
+</dialog>
+
+<script src="lib/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/world.js"></script>
+<script src="js/redstone.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/view.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/exporter.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
