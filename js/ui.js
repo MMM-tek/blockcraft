@@ -263,6 +263,12 @@
       $('kfPanel').hidden = !k; if (!k) return;
       $('kfTime').value = k.t.toFixed(2); $('kfAnim').value = k.anim; $('kfX').value = k.x.toFixed(2); $('kfY').value = k.y.toFixed(2); $('kfZ').value = k.z.toFixed(2);
       $('kfAnim').disabled = sk.i === 0;
+      const L = k.limbs || {};
+      $('kfHeadX').value = (L.headX || 0).toFixed(2);
+      $('kfArmLX').value = (L.armLX || 0).toFixed(2);
+      $('kfArmRX').value = (L.armRX || 0).toFixed(2);
+      $('kfLegLX').value = (L.legLX || 0).toFixed(2);
+      $('kfLegRX').value = (L.legRX || 0).toFixed(2);
     },
     applySkin() {
       const ch = this.char(this.selChar); if (!ch) return;
@@ -340,6 +346,16 @@
         k.t = BC.clamp(parseFloat(e.target.value) || 0, lo, hi); this.afterKfEdit(); };
       $('kfAnim').onchange = (e) => { const k = kf(); if (k) { k.anim = e.target.value; this.afterKfEdit(); } };
       [['kfX', 'x'], ['kfY', 'y'], ['kfZ', 'z']].forEach(([id, f]) => ($(id).onchange = (e) => { const k = kf(); if (k) { k[f] = parseFloat(e.target.value) || 0; this.afterKfEdit(); } }));
+      const limbIds = ['kfHeadX', 'kfArmLX', 'kfArmRX', 'kfLegLX', 'kfLegRX'];
+      const limbKeys = ['headX', 'armLX', 'armRX', 'legLX', 'legRX'];
+      limbIds.forEach((id, idx) => {
+        $(id).onchange = (e) => {
+          const k = kf(); if (!k) return;
+          if (!k.limbs) k.limbs = {};
+          k.limbs[limbKeys[idx]] = parseFloat(e.target.value) || 0;
+          this.afterKfEdit();
+        };
+      });
       $('btnDelKf').onclick = () => this.deleteSelected();
 
       // Proyecto
@@ -372,7 +388,7 @@
         catch (err) { console.error(err); } finally { busy(false); this.stop(); }
       };
 
-      // Texturas vanilla (también se cargan solas al arrancar)
+      // Texturas vanilla
       $('btnVanilla').onclick = () => this.loadVanillaAuto();
 
       // Teclado
