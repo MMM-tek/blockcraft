@@ -5,7 +5,7 @@
   const BC = (root.BC = root.BC || {});
 
   const ES = {
-    new: 'Nuevo', save: 'Guardar', load: 'Cargar', export: 'Exportar', live: 'Redstone en vivo', grid: 'Rejilla', signals: 'Ver señal', help: 'Ayuda',
+    new: 'Nuevo', save: 'Guardar', load: 'Cargar', export: 'Exportar', vanilla: 'Texturas Vanilla', live: 'Redstone en vivo', grid: 'Rejilla', signals: 'Ver señal', help: 'Ayuda',
     'live.tip': 'Con el timeline en 0, el redstone se simula en tiempo real mientras editas',
     'signals.tip': 'Muestra el nivel de señal (0-15) sobre cada polvo de redstone',
     'tab.blocks': 'Bloques', 'tab.chars': 'Personajes', 'cat.build': 'Construcción', 'cat.red': 'Redstone y mecanismos',
@@ -40,18 +40,20 @@
       <li><b>Personajes:</b> pestaña Personajes → añadir. Herramienta <i>Ruta</i>: clic en el suelo para crear keyframes; arrastra los rombos para cambiar los tiempos. Pisar una placa de presión la activa. Con <i>Acción</i> el personaje usa un botón/palanca/puerta en el instante actual.</li>
       <li><b>Timeline:</b> ▶ reproduce; ⏭ avanza un tick; ⏭⏭ un tick de redstone. Con <b>REC</b> activo, tus clics y cambios de bloques se graban como eventos y se repiten siempre igual. ⏹ restaura el estado inicial.</li>
       <li><b>Sondas:</b> herramienta <i>Sonda</i> sobre un bloque para ver su señal a lo largo del tiempo.</li>
-      <li><b>Guardar/Cargar:</b> proyecto completo en JSON. <b>Exportar:</b> ZIP de fotogramas o vídeo WebM.</li></ul>`,
+      <li><b>Guardar/Cargar:</b> proyecto completo en JSON. <b>Exportar:</b> ZIP de fotogramas o vídeo WebM.</li>
+      <li><b>Texturas Vanilla:</b> descarga las texturas oficiales de Minecraft (Bedrock samples de Mojang) y las aplica a los bloques. Sujeto a la EULA de Minecraft.</li></ul>`,
     't.saved': 'Proyecto guardado', 't.loaded': 'Proyecto cargado', 't.badFile': 'Archivo de proyecto no válido', 't.pickChar': 'Primero selecciona o añade un personaje',
     't.noPlace': 'No se puede colocar ahí', 't.wpAdded': 'Punto de ruta añadido', 't.actAdded': 'Acción añadida al timeline', 't.actBad': 'Ese bloque no se puede usar',
     't.probeAdded': 'Sonda añadida al timeline', 't.probeBad': 'Elige un bloque con señal', 't.newConfirm': '¿Empezar un proyecto nuevo? Se perderán los cambios no guardados.',
     't.recOn': 'REC: tus clics se graban en el timeline', 't.exported': 'Exportación terminada', 't.skinBad': 'Skin no válida (usa PNG 64×64)',
+    't.vanilla': 'Descargando texturas vanilla…', 't.vanillaDone': 'Texturas vanilla aplicadas', 't.vanillaFail': 'No se pudieron cargar las texturas',
     'hud.signal': 'Señal', 'hud.pos': 'Posición', 'hud.delay': 'retardo', 'hud.mode.0': 'comparar', 'hud.mode.1': 'restar', 'hud.open': 'abierta', 'hud.closed': 'cerrada',
     'hud.ext': 'extendido', 'hud.ret': 'retraído', 'hud.on': 'activado', 'hud.off': 'desactivado',
     'hint.build': 'Clic: colocar · Mayús+clic: quitar · R: rotar',
   };
 
   const EN = {
-    new: 'New', save: 'Save', load: 'Load', export: 'Export', live: 'Live redstone', grid: 'Grid', signals: 'Show signal', help: 'Help',
+    new: 'New', save: 'Save', load: 'Load', export: 'Export', vanilla: 'Vanilla Textures', live: 'Live redstone', grid: 'Grid', signals: 'Show signal', help: 'Help',
     'live.tip': 'With the timeline at 0, redstone is simulated in real time while you edit',
     'signals.tip': 'Show the signal strength (0-15) above each redstone dust',
     'tab.blocks': 'Blocks', 'tab.chars': 'Characters', 'cat.build': 'Building', 'cat.red': 'Redstone & mechanisms',
@@ -86,11 +88,13 @@
       <li><b>Characters:</b> Characters tab → add. <i>Path</i> tool: click the ground to create keyframes; drag diamonds to retime. Stepping on a pressure plate triggers it. With <i>Action</i> a character uses a button/lever/door at the current time.</li>
       <li><b>Timeline:</b> ▶ plays; ⏭ advances one tick; ⏭⏭ one redstone tick. With <b>REC</b> on, your clicks and block changes are recorded as events and replay identically. ⏹ restores the initial state.</li>
       <li><b>Probes:</b> <i>Probe</i> tool on a block to see its signal over time.</li>
-      <li><b>Save/Load:</b> whole project as JSON. <b>Export:</b> ZIP of frames or WebM video.</li></ul>`,
+      <li><b>Save/Load:</b> whole project as JSON. <b>Export:</b> ZIP of frames or WebM video.</li>
+      <li><b>Vanilla Textures:</b> downloads official Minecraft textures (Mojang Bedrock samples) and applies them to blocks. Subject to the Minecraft EULA.</li></ul>`,
     't.saved': 'Project saved', 't.loaded': 'Project loaded', 't.badFile': 'Invalid project file', 't.pickChar': 'Select or add a character first',
     't.noPlace': 'Cannot place it there', 't.wpAdded': 'Path point added', 't.actAdded': 'Action added to the timeline', 't.actBad': 'That block cannot be used',
     't.probeAdded': 'Probe added to the timeline', 't.probeBad': 'Pick a block that carries signal', 't.newConfirm': 'Start a new project? Unsaved changes will be lost.',
     't.recOn': 'REC: your clicks are recorded on the timeline', 't.exported': 'Export finished', 't.skinBad': 'Invalid skin (use a 64×64 PNG)',
+    't.vanilla': 'Downloading vanilla textures…', 't.vanillaDone': 'Vanilla textures applied', 't.vanillaFail': 'Could not load textures',
     'hud.signal': 'Signal', 'hud.pos': 'Position', 'hud.delay': 'delay', 'hud.mode.0': 'compare', 'hud.mode.1': 'subtract', 'hud.open': 'open', 'hud.closed': 'closed',
     'hud.ext': 'extended', 'hud.ret': 'retracted', 'hud.on': 'on', 'hud.off': 'off',
     'hint.build': 'Click: place · Shift+click: remove · R: rotate',
