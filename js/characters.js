@@ -15,6 +15,7 @@
     { name: 'Miner', skin: '#c68a62', hair: '#1e1e1e', shirt: '#7a8a3a', pants: '#5a4630' },
     { name: 'Alchemist', skin: '#f0cfb0', hair: '#c0462f', shirt: '#8a3fb0', pants: '#2b2b3a' },
     { name: 'Robot', skin: '#b0b8c0', hair: '#7a828a', shirt: '#d09030', pants: '#555c64' },
+    { name: 'Steve', skin: '#c59b7c', hair: '#3b2a1a', shirt: '#3b6ea5', pants: '#2b3b8f' },
   ];
 
   BC.newCharacter = (id, preset = 0, x = 20.5, y = 1, z = 20.5) => {

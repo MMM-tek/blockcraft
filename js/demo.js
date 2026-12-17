@@ -39,26 +39,31 @@
     for (let x = 30; x <= 34; x++) P('cobble', x, 1, 27);
     P('glowstone', 32, 2, 27); P('obsidian', 22, 1, 24);
 
-    /* Personajes: 1 usa la palanca y cruza la puerta; 2 pulsa el botón */
-    const a = BC.newCharacter(1, 0, 14.5, 1, 15.5), b = BC.newCharacter(2, 1, 26.5, 1, 24.5);
-    a.name = 'Explorer'; b.name = 'Miner';
-    a.kfs.push(
-      { t: 1.6, x: 18.5, y: 1.0625, z: 17.5, anim: 'walk' },   // pisa la placa → abre la puerta
+    /* Personajes: Steve y un Miner */
+    const steve = BC.newCharacter(1, 4, 14.5, 1, 15.5); // preset 4 = Steve
+    steve.name = 'Steve';
+    steve.skin = { type: 'preset', skin: '#c59b7c', hair: '#3b2a1a', shirt: '#3b6ea5', pants: '#2b3b8f' };
+
+    const miner = BC.newCharacter(2, 1, 26.5, 1, 24.5);
+    miner.name = 'Miner';
+
+    steve.kfs.push(
+      { t: 1.6, x: 18.5, y: 1.0625, z: 17.5, anim: 'walk' },
       { t: 2.8, x: 18.5, y: 1.0625, z: 17.5, anim: 'idle' },
-      { t: 3.8, x: 18.5, y: 1, z: 23.5, anim: 'run' },          // cruza la puerta
+      { t: 3.8, x: 18.5, y: 1, z: 23.5, anim: 'run' },
       { t: 4.8, x: 18.5, y: 1, z: 25.5, anim: 'jump' },
       { t: 6.8, x: 18.5, y: 1, z: 25.5, anim: 'wave' });
-    b.kfs.push(
+    miner.kfs.push(
       { t: 1.4, x: 28.5, y: 1, z: 23.5, anim: 'walk' },
       { t: 2.4, x: 28.5, y: 1, z: 23.5, anim: 'idle' },
       { t: 3.6, x: 31.5, y: 1, z: 25.5, anim: 'run' },
       { t: 4.4, x: 33.5, y: 1, z: 25.5, anim: 'jump' },
       { t: 6.4, x: 33.5, y: 1, z: 25.5, anim: 'wave' });
-    app.chars = [a, b]; app.nextId = 3; app.selChar = 1;
+    app.chars = [steve, miner]; app.nextId = 3; app.selChar = 1;
     app.events = [{ t: 10, k: 'use', c: 1, x: 14, y: 1, z: 14 }, { t: 30, k: 'use', c: 2, x: 28, y: 1, z: 22 }];
     app.duration = 12;
 
-    /* Sondas de ejemplo: lámpara de la palanca, antorcha del reloj y puerta */
+    /* Sondas de ejemplo */
     const key = BC.key;
     app.probes = [
       { k: key(19, 1, 14), name: 'Lamp 19,1,14' }, { k: key(27, 1, 16), name: 'Torch 27,1,16' }, { k: key(18, 1, 20), name: 'Door 18,1,20' },
