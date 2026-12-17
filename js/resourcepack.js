@@ -1,6 +1,7 @@
 /* ============================================================
  * resourcepack.js — carga texturas vanilla legales desde el repo oficial
  * Mojang/bedrock-samples (vía jsDelivr CDN). Las texturas se aplican al atlas.
+ * Carga en paralelo, con progreso y auto-aplicación.
  * ============================================================ */
 (function (root) {
   const BC = (root.BC = root.BC || {});
@@ -24,6 +25,8 @@
     obsidian: 'obsidian.png',
   };
 
+  let cachedImages = null; // cache para reaplicar sin re-descargar
+
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -34,12 +37,19 @@
     });
   }
 
-  /** Descarga las texturas vanilla y las aplica al atlas actual */
+  /** Descarga las texturas vanilla en paralelo y las aplica al atlas */
   BC.loadVanillaTextures = async (onProgress) => {
+    if (cachedImages && Object.keys(cachedImages).length) {
+      if (onProgress) onProgress(Object.keys(MAP).length, Object.keys(MAP).length);
+      BC.applyImagesToAtlas(cachedImages);
+      return true;
+    }
+
     const keys = Object.keys(MAP);
     const images = {};
     let done = 0;
-    for (const key of keys) {
+
+    const tasks = keys.map(async (key) => {
       try {
         images[key] = await loadImage(BASE + MAP[key]);
       } catch (e) {
@@ -47,14 +57,18 @@
       }
       done++;
       if (onProgress) onProgress(done, keys.length);
-    }
-    if (BC.atlas && Object.keys(images).length) {
+    });
+
+    await Promise.all(tasks);
+
+    if (Object.keys(images).length && BC.atlas) {
+      cachedImages = images;
       BC.applyImagesToAtlas(images);
       if (BC.App && BC.App.view) {
         BC.App.view.syncWorld();
         if (BC.App.world) BC.App.world.allDirty = true;
       }
-      return Object.keys(images).length > 0;
+      return true;
     }
     return false;
   };
@@ -76,5 +90,10 @@
     if (BC.atlas.texture) {
       BC.atlas.texture.needsUpdate = true;
     }
+  };
+
+  /** Carga automática al arrancar (llamada desde UI) */
+  BC.autoLoadVanilla = async (onProgress) => {
+    return BC.loadVanillaTextures(onProgress);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
