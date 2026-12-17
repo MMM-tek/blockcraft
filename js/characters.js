@@ -28,35 +28,33 @@
 
   /* ---------- Pose a partir de keyframes ----------
    * El keyframe i define cómo se llega a su posición desde el i-1 (anim del tramo).
-   * Devuelve { x,y,z,yaw, anim, phase, speed, use } */
+   * Devuelve { x,y,z,yaw, anim, phase, speed, use, limbs } */
   BC.charPose = (ch, ts, events) => {
     const k = ch.kfs, n = k.length;
-    const out = { x: k[0].x, y: k[0].y, z: k[0].z, yaw: ch.yaw0 || 0, anim: 'idle', phase: 0, speed: 0, use: 0, jt: 0 };
+    const out = { x: k[0].x, y: k[0].y, z: k[0].z, yaw: ch.yaw0 || 0, anim: 'idle', phase: 0, speed: 0, use: 0, jt: 0, limbs: null };
     let yaw = out.yaw, dist = 0;
     for (let i = 1; i < n; i++) {
       const a = k[i - 1], b = k[i];
       const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
       if (len > 0.01) yaw = Math.atan2(dx, dz);
-      if (ts >= b.t) { if (b.anim === 'walk' || b.anim === 'run') dist += len; out.x = b.x; out.y = b.y; out.z = b.z; continue; }
+      if (ts >= b.t) { if (b.anim === 'walk' || b.anim === 'run') dist += len; out.x = b.x; out.y = b.y; out.z = b.z; if (b.limbs) out.limbs = b.limbs; continue; }
       if (ts > a.t) {
         const u = (ts - a.t) / Math.max(1e-6, b.t - a.t);
         out.x = a.x + dx * u; out.z = a.z + dz * u; out.y = a.y + (b.y - a.y) * u;
+        if (b.limbs) out.limbs = b.limbs;
         if (len > 0.01) {
           if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u * Math.PI) * 1.0; out.jt = u; }
           else { out.anim = b.anim === 'run' ? 'run' : 'walk'; dist += len * u; out.speed = len / Math.max(1e-6, b.t - a.t); }
         } else if (b.anim === 'wave') out.anim = 'wave';
         else if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u * Math.PI) * 1.0; out.jt = u; }
-      } else { out.x = a.x; out.y = a.y; out.z = a.z; }
+      } else { out.x = a.x; out.y = a.y; out.z = a.z; if (a.limbs) out.limbs = a.limbs; }
       break;
     }
-    // "wave" en el último keyframe: saluda mientras dure su tramo anterior ya terminado
     if (out.anim === 'idle' && n > 1) {
-      const last = k[n - 1], prev = k[n - 2];
+      const last = k[n - 1];
       if (last.anim === 'wave' && ts >= last.t - 1e-6 && ts < last.t + (last.dur || 2)) out.anim = 'wave';
-      void prev;
     }
     out.yaw = yaw; out.phase = dist;
-    // Acciones de uso (brazo)
     if (events) for (const e of events) if (e.c === ch.id && e.k === 'use') {
       const dt = ts - e.t / 20;
       if (dt >= 0 && dt < 0.4) out.use = Math.sin((dt / 0.4) * Math.PI);
@@ -141,8 +139,19 @@
     /** Aplica una pose (de charPose) */
     update(p, time) {
       const g = this.group; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
+      // Custom limb overrides take priority over preset anims
+      if (p.limbs) {
+        const L = p.limbs;
+        this.head.rotation.set(L.headX || 0, L.headY || 0, L.headZ || 0);
+        this.armL.rotation.set(L.armLX || 0, L.armLY || 0, L.armLZ || 0);
+        this.armR.rotation.set(L.armRX || 0, L.armRY || 0, L.armRZ || 0);
+        this.legL.rotation.set(L.legLX || 0, L.legLY || 0, L.legLZ || 0);
+        this.legR.rotation.set(L.legRX || 0, L.legRY || 0, L.legRZ || 0);
+        this.pivot.position.y = 0; this.pivot.rotation.x = 0;
+        return;
+      }
       let la = 0, aa = 0, lean = 0, armUp = 0, legSpread = 0, bob = 0;
-      const sw = Math.sin(p.phase * 4.2); // un ciclo cada ~1.5 bloques
+      const sw = Math.sin(p.phase * 4.2);
       if (p.anim === 'walk') { la = sw * 0.75; aa = -sw * 0.65; }
       else if (p.anim === 'run') { la = sw * 1.1; aa = -sw * 1.0; lean = 0.18; bob = Math.abs(sw) * 0.06; }
       else if (p.anim === 'jump') { armUp = 2.6; legSpread = 0.35; lean = -0.05; }
