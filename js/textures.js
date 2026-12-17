@@ -5,15 +5,19 @@
 (function (root) {
   const BC = (root.BC = root.BC || {});
   const TS = 16;
-  const NAMES = ['grass_top', 'grass_side', 'dirt', 'stone', 'cobble', 'planks', 'log_top', 'log_side', 'sand',
+  // Expanded list so we can apply more real Minecraft textures
+  const NAMES = [
+    'grass_top', 'grass_side', 'dirt', 'stone', 'cobble', 'planks', 'log_top', 'log_side', 'sand',
     'bricks', 'glass', 'glowstone', 'obsidian', 'rblock', 'lamp_off', 'lamp_on', 'piston_side', 'piston_top',
-    'piston_top_sticky', 'piston_bottom', 'door', 'trapdoor', 'white'];
+    'piston_top_sticky', 'piston_bottom', 'door', 'trapdoor', 'white',
+    'redstone_torch_on', 'redstone_torch_off', 'lever', 'repeater_off', 'repeater_on',
+    'comparator_off', 'comparator_on', 'dust_cross', 'dust_line', 'door_lower'
+  ];
   BC.TILE_NAMES = NAMES;
 
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const col = (c, k = 0) => `rgb(${c.map((v) => Math.max(0, Math.min(255, v + k)) | 0).join(',')})`;
 
-  /** Ruido de color: rellena el azulejo con una base y variación por píxel */
   function noise(g, base, amp, seed) {
     const r = BC.rng(seed), b = hex(base);
     for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { g.fillStyle = col(b, (r() - 0.5) * amp); g.fillRect(x, y, 1, 1); }
@@ -48,32 +52,39 @@
     door: (g) => { noise(g, '#a9824a', 16, 24); px(g, 1, 1, 14, 14, 'rgba(0,0,0,.12)'); px(g, 2, 2, 12, 5, 'rgba(255,255,255,.1)'); px(g, 12, 8, 2, 2, '#4a3418'); },
     trapdoor: (g) => { noise(g, '#9a7640', 16, 25); g.strokeStyle = '#5e4426'; g.strokeRect(.5, .5, 15, 15); px(g, 2, 7, 12, 2, '#5e4426'); },
     white: (g) => px(g, 0, 0, 16, 16, '#fff'),
+    redstone_torch_on: (g) => { noise(g, '#8a2a1a', 20, 30); px(g, 7, 2, 2, 10, '#ff3b2a'); px(g, 6, 0, 4, 3, '#ffb0a0'); },
+    redstone_torch_off: (g) => { noise(g, '#3a2a24', 15, 31); px(g, 7, 2, 2, 10, '#4a1a1a'); },
+    lever: (g) => { noise(g, '#7d7d7d', 20, 32); px(g, 6, 4, 4, 8, '#a9824a'); px(g, 5, 2, 6, 3, '#d02020'); },
+    repeater_off: (g) => { noise(g, '#9a9a9a', 15, 33); px(g, 2, 6, 12, 4, '#5a1010'); },
+    repeater_on: (g) => { noise(g, '#9a9a9a', 15, 34); px(g, 2, 6, 12, 4, '#c01818'); },
+    comparator_off: (g) => { noise(g, '#9a9a9a', 15, 35); px(g, 3, 5, 2, 6, '#5a1010'); px(g, 11, 5, 2, 6, '#5a1010'); },
+    comparator_on: (g) => { noise(g, '#9a9a9a', 15, 36); px(g, 3, 5, 2, 6, '#ff3b2a'); px(g, 11, 5, 2, 6, '#ff3b2a'); },
+    dust_cross: (g) => { noise(g, '#4a0606', 30, 37); px(g, 6, 2, 4, 12, '#e02020'); px(g, 2, 6, 12, 4, '#e02020'); },
+    dust_line: (g) => { noise(g, '#4a0606', 30, 38); px(g, 6, 0, 4, 16, '#e02020'); },
+    door_lower: (g) => { noise(g, '#a9824a', 16, 39); px(g, 1, 1, 14, 14, 'rgba(0,0,0,.12)'); },
   };
 
-  /** Dibuja un azulejo en un canvas 16x16 suelto */
   BC.tileCanvas = (name) => {
     const c = document.createElement('canvas'); c.width = c.height = TS;
-    PAINT[name](c.getContext('2d')); return c;
+    (PAINT[name] || PAINT.stone)(c.getContext('2d')); return c;
   };
 
-  /** Atlas de 16x16 azulejos. `uv(name)` → [u0, v0, u1, v1] (v hacia arriba) */
   BC.makeAtlas = () => {
     const N = 8, c = document.createElement('canvas'); c.width = c.height = N * TS;
     const g = c.getContext('2d'), map = {};
     NAMES.forEach((n, i) => {
       const x = (i % N) * TS, y = ((i / N) | 0) * TS;
-      g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, TS, TS); g.clip(); PAINT[n](g); g.restore();
-      const e = 0.002; // pequeño margen contra sangrado
+      g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, TS, TS); g.clip(); (PAINT[n] || PAINT.stone)(g); g.restore();
+      const e = 0.002;
       map[n] = [x / c.width + e, 1 - (y + TS) / c.height + e, (x + TS) / c.width - e, 1 - y / c.height - e];
     });
     const tex = new THREE.CanvasTexture(c);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    const atlas = { canvas: c, texture: tex, uv: (n) => map[n] };
+    const atlas = { canvas: c, texture: tex, uv: (n) => map[n] || map.stone };
     BC.atlas = atlas;
     return atlas;
   };
 
-  /** Geometría de caja w×h×d (en bloques) con UV recortadas del azulejo (para piezas finas) */
   BC.tileBox = (atlas, tile, w, h, d, ox = 0, oy = 0, oz = 0) => {
     const geo = new THREE.BoxGeometry(w, h, d);
     const [u0, v0, u1, v1] = atlas.uv(tile), uv = geo.attributes.uv;
@@ -89,7 +100,6 @@
     return geo;
   };
 
-  /* ---------- Iconos de la paleta (canvas 2D) ---------- */
   function isoCube(g, S, top, left, right) {
     const s = S / 2;
     const draw = (img, m, shade) => {
@@ -103,7 +113,6 @@
   }
   const flat = (name, ctx, S) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(BC.tileCanvas(name), 0, 0, S, S); };
 
-  /** Icono de un bloque de la paleta */
   BC.iconCanvas = (id, S = 48) => {
     const d = BC.BLOCKS[id], c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
