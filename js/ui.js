@@ -314,7 +314,13 @@
       $('chkSignals').onchange = (e) => { this.view.showSignals = e.target.checked; this.world.allDirty = true; };
       $('numDur').onchange = (e) => { this.duration = BC.clamp(parseInt(e.target.value) || 30, 2, 300); e.target.value = this.duration; if (this.tick > this.durTicks) this.seekTo(this.durTicks); this.tlDirty = true; };
       $('rngZoom').oninput = (e) => this.timeline.setZoom(parseFloat(e.target.value));
-      $('selLang').onchange = (e) => { BC.i18n.set(e.target.value); this.fillSelects(); this.refreshChars(); this.timeline.sig = ''; this.setTool(this.tool); this.updateRotLabel(); this.tlDirty = true; };
+      // Bioma: tiñe la hierba en vivo
+      const sb = $('selBiome');
+      const fillBiomes = () => { sb.innerHTML = ''; Object.keys(BC.BIOMES).forEach((id) => { const o = document.createElement('option'); o.value = id; o.textContent = BC.i18n.t('biome.' + id); sb.appendChild(o); }); sb.value = BC.biome; };
+      fillBiomes(); this.fillBiomes = fillBiomes;
+      sb.onchange = () => BC.setBiome(sb.value);
+      BC.onTexturesChanged = () => { this.buildPalette(); BC.i18n.apply(); this.setTool(this.tool); };
+      $('selLang').onchange = (e) => { BC.i18n.set(e.target.value); this.fillBiomes(); this.fillSelects(); this.refreshChars(); this.timeline.sig = ''; this.setTool(this.tool); this.updateRotLabel(); this.tlDirty = true; };
       $('btnHelp').onclick = () => $('dlgHelp').showModal();
       $('helpClose').onclick = () => $('dlgHelp').close();
 

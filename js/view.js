@@ -61,6 +61,8 @@
         lambert: new THREE.MeshLambertMaterial({ map }),
         basic: new THREE.MeshBasicMaterial({ map }),
         glass: new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.02, depthWrite: false }),
+        cutout: new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }),
+        cutoutBasic: new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }),
       };
       this.colMats = new Map(); this.geoCache = new Map();
       this.rootGroup = new THREE.Group(); this.scene.add(this.rootGroup);
@@ -146,9 +148,24 @@
       if (!this.colMats.has(k)) this.colMats.set(k, basic ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshLambertMaterial({ color: hex }));
       return this.colMats.get(k);
     }
+    /** Polvo: textura blanca teñida según la señal (oscuro 0 → rojo vivo 15) */
     dustMat(l) {
-      const t = l / 15, c = new THREE.Color(0x4a0606).lerp(new THREE.Color(0xff2a14), Math.pow(t, 0.8));
-      return this.colMat(c.getHex());
+      const k = 'dust' + l;
+      if (!this.colMats.has(k)) {
+        const c = new THREE.Color(0x4a0606).lerp(new THREE.Color(0xff2a14), Math.pow(l / 15, 0.8));
+        this.colMats.set(k, new THREE.MeshBasicMaterial({ map: this.atlas.texture, color: c, alphaTest: 0.1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      }
+      return this.colMats.get(k);
+    }
+    rectGeo(tile, w, h, d, rects) {
+      const k = `r:${tile}:${w},${h},${d}:${rects.join(';')}`;
+      if (!this.geoCache.has(k)) this.geoCache.set(k, BC.rectBox(this.atlas, tile, w, h, d, rects));
+      return this.geoCache.get(k);
+    }
+    flatGeo(tile, w, d, f0, f1) {
+      const k = `f:${tile}:${w},${d},${f0},${f1}`;
+      if (!this.geoCache.has(k)) this.geoCache.set(k, BC.flatPlane(this.atlas, tile, w, d, f0, f1));
+      return this.geoCache.get(k);
     }
     boxGeo(w, h, d, tile) {
       const k = `${w},${h},${d},${tile || ''}`;
@@ -217,11 +234,11 @@
     }
 
     /* ---------- Modelos de bloques especiales ---------- */
-    torch(g, lit, x, y, z) {
+    /** Antorcha: caja de 2 px con la zona del palo del PNG (filas 6-15); hpx = altura en px */
+    torch(g, lit, x, y, z, hpx = 10) {
       const t = new THREE.Group(); t.position.set(x, y, z);
-      const tile = lit ? 'redstone_torch_on' : 'redstone_torch_off';
-      this.add(t, 0.125, 0.6, 0.125, this.mat.lambert, 0, 0.3, 0, tile);
-      this.add(t, 0.17, 0.17, 0.17, this.mat.lambert, 0, 0.62, 0, tile);
+      const r = [7, 6, 2, 10], geo = this.rectGeo(lit ? 'redstone_torch_on' : 'redstone_torch_off', 2 / 16, hpx / 16, 2 / 16, [r, r, [7, 6, 2, 2], [7, 14, 2, 2], r, r]);
+      const m = new THREE.Mesh(geo, lit ? this.mat.cutoutBasic : this.mat.cutout); m.position.y = hpx / 32; t.add(m);
       g.add(t); return t;
     }
     numSprite(n) {
@@ -242,17 +259,24 @@
       const stone = this.mat.lambert;
       switch (d.kind) {
         case 'dust': {
-          const tile = (c.lvl || 0) > 0 ? 'dust_cross' : 'dust_cross';
-          const m = this.mat.lambert;
-          const mask = c.m || 0, hasAny = mask !== 0;
-          this.add(g, hasAny ? 0.25 : 0.4, 0.03, hasAny ? 0.25 : 0.4, m, 0.5, 0.02, 0.5, tile);
-          if (!hasAny) { this.add(g, 0.8, 0.03, 0.2, m, 0.5, 0.02, 0.5, 'dust_line'); this.add(g, 0.2, 0.03, 0.8, m, 0.5, 0.02, 0.5, 'dust_line'); }
-          for (const h of BC.HORIZ) if (mask & (1 << h)) {
-            const v = DV[h], len = 0.5, ax = Math.abs(v[0]);
-            this.add(g, ax ? len : 0.25, 0.03, ax ? 0.25 : len, m, 0.5 + v[0] * 0.25, 0.02, 0.5 + v[2] * 0.25, 'dust_line');
-            const n = this.world.get(x + v[0], y + 1, z + v[2]);
-            if (n && B[n.type].kind === 'dust' && this.world.isConductor(x + v[0], y, z + v[2]))
-              this.add(g, ax ? 0.03 : 0.25, 1, ax ? 0.25 : 0.03, m, 0.5 + v[0] * 0.49, 0.5, 0.5 + v[2] * 0.49, 'dust_line');
+          const m = this.dustMat(c.lvl || 0), mask = c.m || 0, Y = 0.015;
+          const dirs = BC.HORIZ.filter((h) => mask & (1 << h));
+          const put = (geo, px, py, pz, ry) => { const q = new THREE.Mesh(geo, m); q.position.set(px, py, pz); q.rotation.y = ry || 0; g.add(q); return q; };
+          if (!dirs.length) put(this.flatGeo('dust_cross', 1, 1, 0, 1), 0.5, Y, 0.5);
+          else if (dirs.length === 1) put(this.flatGeo('dust_line', 1, 1, 0, 1), 0.5, Y, 0.5, dirs[0] > 3 || dirs[0] === 5 ? Math.PI / 2 : 0); // línea recta
+          else {
+            const ROT = { 0: 0, 1: Math.PI, 4: -Math.PI / 2, 5: Math.PI / 2 }; // medio tramo hacia cada lado conectado
+            for (const h of dirs) {
+              const arm = new THREE.Group(); arm.position.set(0.5, Y, 0.5); arm.rotation.y = ROT[h]; g.add(arm);
+              const q = new THREE.Mesh(this.flatGeo('dust_line', 0.5, 1, 0.5, 1), m); q.position.x = 0.25; arm.add(q);
+            }
+          }
+          for (const h of dirs) { // escalón hacia arriba: tramo vertical pegado al bloque vecino
+            const v = DV[h], n = this.world.get(x + v[0], y + 1, z + v[2]);
+            if (n && B[n.type].kind === 'dust' && this.world.isConductor(x + v[0], y, z + v[2])) {
+              const geo = this.geoCache.get('vline') || this.geoCache.set('vline', (() => { const q = BC.flatPlane(this.atlas, 'dust_line', 1, 1, 0, 1); q.rotateX(Math.PI / 2); q.rotateZ(Math.PI / 2); return q; })()).get('vline');
+              put(geo, 0.5 + v[0] * 0.495, 0.5, 0.5 + v[2] * 0.495, v[0] ? Math.PI / 2 : 0);
+            }
           }
           if (this.showSignals) { const s = new THREE.Sprite(this.numSprite(c.lvl || 0)); s.scale.set(0.45, 0.45, 1); s.position.set(0.5, 0.5, 0.5); g.add(s); }
           break;
@@ -269,11 +293,10 @@
         }
         case 'lever': {
           const f = this.orientFrame(c.att == null ? 3 : c.att); f.position.set(0.5, 0.5, 0.5);
-          this.add(f, 0.5, 0.18, 0.32, this.mat.lambert, 0, -0.41, 0, 'lever');
-          const piv = new THREE.Group(); piv.position.set(0, -0.32, 0); piv.rotation.z = c.on ? -0.7 : 0.7; f.add(piv);
-          this.add(piv, 0.1, 0.5, 0.1, this.mat.lambert, 0, 0.25, 0, 'planks');
-          this.add(piv, 0.14, 0.14, 0.14, this.mat.lambert, 0, 0.52, 0, c.on ? 'redstone_torch_on' : 'redstone_torch_off');
-          g.add(f); break;
+          this.add(f, 0.5, 0.1875, 0.3125, this.mat.lambert, 0, -0.5 + 0.09375, 0, 'cobble'); // base de roca
+          const piv = new THREE.Group(); piv.position.set(0, -0.36, 0); piv.rotation.z = c.on ? -0.7 : 0.7; f.add(piv);
+          const r = [7, 6, 2, 10], hm = new THREE.Mesh(this.rectGeo('lever', 0.125, 0.625, 0.125, [r, r, [7, 6, 2, 2], r, r, r]), this.mat.cutout);
+          hm.position.y = 0.3125; piv.add(hm); g.add(f); break;
         }
         case 'button': {
           const f = this.orientFrame(c.att == null ? 3 : c.att); f.position.set(0.5, 0.5, 0.5);
@@ -287,14 +310,15 @@
         case 'repeater': case 'comparator': {
           const f = new THREE.Group(); f.position.set(0.5, 0, 0.5);
           const v = DV[c.face]; f.rotation.y = Math.atan2(-v[0], -v[2]);
-          const baseTile = d.kind === 'repeater' ? (c.on ? 'repeater_on' : 'repeater_off') : (c.lvl > 0 ? 'comparator_on' : 'comparator_off');
-          this.add(f, 1, 0.125, 1, stone, 0, 0.0625, 0, baseTile);
+          const tile = d.kind === 'repeater' ? (c.on ? 'repeater_on' : 'repeater_off') : (c.lvl > 0 ? 'comparator_on' : 'comparator_off');
+          const edge = [0, 0, 16, 2], base = new THREE.Mesh(this.rectGeo(tile, 1, 0.125, 1, [edge, edge, null, null, edge, edge]), this.mat.lambert);
+          base.position.y = 0.0625; f.add(base);
           if (d.kind === 'repeater') {
-            this.torch(f, c.on, 0, 0.1, -0.3);
-            this.torch(f, true, 0, 0.1, -0.05 + c.delay * 0.12);
+            this.torch(f, c.on, 0, 0.12, -0.3, 6);
+            this.torch(f, true, 0, 0.12, -0.05 + c.delay * 0.12, 6);
           } else {
-            this.torch(f, c.lvl > 0, 0, 0.1, -0.32);
-            this.torch(f, c.mode === 1, -0.22, 0.1, 0.18); this.torch(f, c.mode === 1, 0.22, 0.1, 0.18);
+            this.torch(f, c.lvl > 0, 0, 0.12, -0.32, 6);
+            this.torch(f, c.mode === 1, -0.22, 0.12, 0.18, 6); this.torch(f, c.mode === 1, 0.22, 0.12, 0.18, 6);
           }
           g.add(f); break;
         }
@@ -317,12 +341,12 @@
         }
         case 'door': {
           const box = BC.cellBox(c), s = [box[3] - box[0], box[4] - box[1], box[5] - box[2]], ctr = [box[0] + s[0] / 2, box[1] + s[1] / 2, box[2] + s[2] / 2];
-          for (let i = 0; i < 2; i++) this.add(g, s[0], s[1], s[2], this.mat.lambert, ctr[0], ctr[1] + i, ctr[2], 'door');
+          for (let i = 0; i < 2; i++) this.add(g, s[0], s[1], s[2], this.mat.cutout, ctr[0], ctr[1] + i, ctr[2], i ? 'door_upper' : 'door');
           break;
         }
         case 'trapdoor': {
           const box = BC.cellBox(c), s = [box[3] - box[0], box[4] - box[1], box[5] - box[2]];
-          this.add(g, s[0], s[1], s[2], this.mat.lambert, box[0] + s[0] / 2, box[1] + s[1] / 2, box[2] + s[2] / 2, 'trapdoor'); break;
+          this.add(g, s[0], s[1], s[2], this.mat.cutout, box[0] + s[0] / 2, box[1] + s[1] / 2, box[2] + s[2] / 2, 'trapdoor'); break;
         }
         default: return null;
       }
@@ -364,10 +388,7 @@
         const p = base ? BC.clamp((tick - base.at) / 2, 0, 1) : 1, v = DV[o.c.face];
         o.h.position.set(o.x + 0.5 + v[0] * (p - 1), o.y + 0.5 + v[1] * (p - 1), o.z + 0.5 + v[2] * (p - 1));
       });
-      this.charViews.forEach((v) => {
-        const p = BC.charPose(v.ch, tick / 20, this.world.app && this.world.app.events);
-        v.update(p, tick / 20);
-      });
+      this.grid.visible = this.showGrid !== false;
       this.renderer.render(this.scene, this.camera);
     }
   }

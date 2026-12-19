@@ -11,7 +11,7 @@
     'bricks', 'glass', 'glowstone', 'obsidian', 'rblock', 'lamp_off', 'lamp_on', 'piston_side', 'piston_top',
     'piston_top_sticky', 'piston_bottom', 'door', 'trapdoor', 'white',
     'redstone_torch_on', 'redstone_torch_off', 'lever', 'repeater_off', 'repeater_on',
-    'comparator_off', 'comparator_on', 'dust_cross', 'dust_line', 'door_lower'
+    'comparator_off', 'comparator_on', 'dust_cross', 'dust_line', 'door_lower', 'door_upper'
   ];
   BC.TILE_NAMES = NAMES;
 
@@ -61,12 +61,38 @@
     comparator_on: (g) => { noise(g, '#9a9a9a', 15, 36); px(g, 3, 5, 2, 6, '#ff3b2a'); px(g, 11, 5, 2, 6, '#ff3b2a'); },
     dust_cross: (g) => { noise(g, '#4a0606', 30, 37); px(g, 6, 2, 4, 12, '#e02020'); px(g, 2, 6, 12, 4, '#e02020'); },
     dust_line: (g) => { noise(g, '#4a0606', 30, 38); px(g, 6, 0, 4, 16, '#e02020'); },
+    door_upper: (g) => { noise(g, '#a9824a', 16, 40); px(g, 2, 2, 12, 5, 'rgba(0,0,0,.25)'); px(g, 2, 9, 12, 5, 'rgba(0,0,0,.25)'); },
     door_lower: (g) => { noise(g, '#a9824a', 16, 39); px(g, 1, 1, 14, 14, 'rgba(0,0,0,.12)'); },
   };
 
+  /** Texturas que sustituyen a las procedurales (las rellena resourcepack.js) */
+  BC.tileOverride = BC.tileOverride || {};
   BC.tileCanvas = (name) => {
     const c = document.createElement('canvas'); c.width = c.height = TS;
-    (PAINT[name] || PAINT.stone)(c.getContext('2d')); return c;
+    const g = c.getContext('2d');
+    if (BC.tileOverride[name]) g.drawImage(BC.tileOverride[name], 0, 0, TS, TS);
+    else (PAINT[name] || PAINT.stone)(g);
+    return c;
+  };
+
+  /** Caja con una región distinta del azulejo por cara. rects[f] = [x,y,w,h] en píxeles (16×16) o null = entero.
+   *  Orden de caras de Three: +x, -x, +y, -y, +z, -z. */
+  BC.rectBox = (atlas, tile, w, h, d, rects) => {
+    const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, [U0, V0, U1, V1] = atlas.uv(tile);
+    for (let f = 0; f < 6; f++) {
+      const [x, y, rw, rh] = rects[f] || [0, 0, 16, 16];
+      const u0 = U0 + (U1 - U0) * (x / 16), u1 = U0 + (U1 - U0) * ((x + rw) / 16);
+      const v0 = V1 - (V1 - V0) * (y / 16), v1 = V1 - (V1 - V0) * ((y + rh) / 16);
+      uv.setXY(f * 4, u0, v0); uv.setXY(f * 4 + 1, u0, v1); uv.setXY(f * 4 + 2, u1, v0); uv.setXY(f * 4 + 3, u1, v1);
+    }
+    return geo;
+  };
+  /** Plano horizontal w×d (arriba = -Z) que usa la franja horizontal [f0,f1] (0..1) del azulejo */
+  BC.flatPlane = (atlas, tile, w, d, f0 = 0, f1 = 1) => {
+    const geo = new THREE.PlaneGeometry(w, d), uv = geo.attributes.uv, [U0, V0, U1, V1] = atlas.uv(tile);
+    const u0 = U0 + (U1 - U0) * f0, u1 = U0 + (U1 - U0) * f1;
+    uv.setXY(0, u0, V1); uv.setXY(1, u1, V1); uv.setXY(2, u0, V0); uv.setXY(3, u1, V0);
+    geo.rotateX(-Math.PI / 2); return geo;
   };
 
   BC.makeAtlas = () => {

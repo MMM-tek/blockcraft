@@ -5,7 +5,7 @@
   const BC = (root.BC = root.BC || {});
 
   const ES = {
-    new: 'Nuevo', save: 'Guardar', load: 'Cargar', export: 'Exportar', vanilla: 'Texturas Vanilla', live: 'Redstone en vivo', grid: 'Rejilla', signals: 'Ver señal', help: 'Ayuda',
+    new: 'Nuevo', save: 'Guardar', load: 'Cargar', export: 'Exportar', vanilla: 'Texturas Vanilla', 'biome.tip': 'Bioma (tinte de la hierba)', 'biome.plains': 'Llanura', 'biome.forest': 'Bosque', 'biome.taiga': 'Taiga', 'biome.savanna': 'Sabana', 'biome.jungle': 'Jungla', 'biome.swamp': 'Pantano', 'biome.badlands': 'Mesa', 'biome.snowy': 'Nevado', live: 'Redstone en vivo', grid: 'Rejilla', signals: 'Ver señal', help: 'Ayuda',
     'live.tip': 'Con el timeline en 0, el redstone se simula en tiempo real mientras editas',
     'signals.tip': 'Muestra el nivel de señal (0-15) sobre cada polvo de redstone',
     'tab.blocks': 'Bloques', 'tab.chars': 'Personajes', 'cat.build': 'Construcción', 'cat.red': 'Redstone y mecanismos',
@@ -53,7 +53,7 @@
   };
 
   const EN = {
-    new: 'New', save: 'Save', load: 'Load', export: 'Export', vanilla: 'Vanilla Textures', live: 'Live redstone', grid: 'Grid', signals: 'Show signal', help: 'Help',
+    new: 'New', save: 'Save', load: 'Load', export: 'Export', vanilla: 'Vanilla Textures', 'biome.tip': 'Biome (grass tint)', 'biome.plains': 'Plains', 'biome.forest': 'Forest', 'biome.taiga': 'Taiga', 'biome.savanna': 'Savanna', 'biome.jungle': 'Jungle', 'biome.swamp': 'Swamp', 'biome.badlands': 'Badlands', 'biome.snowy': 'Snowy', live: 'Live redstone', grid: 'Grid', signals: 'Show signal', help: 'Help',
     'live.tip': 'With the timeline at 0, redstone is simulated in real time while you edit',
     'signals.tip': 'Show the signal strength (0-15) above each redstone dust',
     'tab.blocks': 'Blocks', 'tab.chars': 'Characters', 'cat.build': 'Building', 'cat.red': 'Redstone & mechanisms',
