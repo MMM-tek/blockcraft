@@ -16,11 +16,20 @@
     tr: (k) => BC.i18n.t(k),
     get lang() { return BC.i18n.lang; },
     world: null, sim: null, view: null, timeline: null,
-    chars: [], nextId: 1, selChar: null, selKf: null, selEvent: null,
+    chars: [], nextId: 1, selChar: null, selBone: 'armR', selEvent: null, poseRev: 0,
     events: [], probes: [], probeData: new Map(), activity: [],
     duration: 30, mode: 'edit', playing: false, tick: 0, snap: null, evApplied: -1,
     speed: 1, loop: false, rec: false, live: true, acc: 0, freeze: false,
     onPlaybackEnd: null,
+
+    /** Compatibilidad: keyframe de movimiento seleccionado (la selección real vive en el timeline) */
+    get selKf() { const t = this.timeline, o = t && t.single(), L = o && t.locate(o); return L && L.bone === 'move' ? { ch: L.ch.id, i: L.i } : null; },
+    set selKf(v) { const t = this.timeline; if (!t) return; if (v) t.sel = new Set([this.char(v.ch).kfs[v.i]]); else t.sel.clear(); },
+    /** Tras crear/mover/borrar keyframes */
+    keysChanged() {
+      this.poseRev++; const e = BC.chars_end(this.chars); this.ensureDuration(e);
+      this.resim(); this.refreshKf(); this.tlDirty = true;
+    },
 
     get durTicks() { return Math.round(this.duration * 20); },
     /** Tiempo mostrado/animado en segundos (con parte fraccionaria mientras se reproduce) */
@@ -198,6 +207,7 @@
       this.chars = (o.chars || []).map((c) => c); this.nextId = o.nextId || this.chars.length + 1;
       this.events = o.events || []; this.probes = o.probes || []; this.probeData = new Map(this.probes.map((p) => [p.k, []]));
       this.activity = []; this.duration = o.duration || 30; this.selChar = this.chars.length ? this.chars[0].id : null; this.selKf = null; this.selEvent = null;
+      this.chars.forEach((c) => { c.gait = c.gait || {}; c.bones = c.bones || {}; c.kfs.forEach((k) => delete k.limbs); });
       if (o.camera) { this.view.camera.position.set(o.camera.x, o.camera.y, o.camera.z); this.view.cam.yaw = o.camera.yaw; this.view.cam.pitch = o.camera.pitch; }
       this.view.syncCharacters(this.chars, this.selChar);
       this.tlDirty = true;

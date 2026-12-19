@@ -63,3 +63,11 @@ node tests/redstone.test.js
 El estado del circuito vive en las celdas del mundo, así que una instantánea del mundo es una instantánea del redstone.
 Al reproducir se guarda el estado inicial; retroceder restaura esa instantánea y vuelve a simular aplicando los eventos grabados.
 Los personajes son una función pura del tiempo, por lo que el resultado es idéntico al reproducir, escrubear o exportar.
+
+## Animación (novedades)
+
+- **Timeline estilo Blockbench**: árbol de canales por personaje (Movimiento + 6 huesos) y grupo Redstone. Clic / Mayús+clic / recuadro para seleccionar, arrastrar para mover (snap 0.05 s), `Supr` borra, `Ctrl+C/V` copia y pega en el cabezal, `Ctrl+A` selecciona todo el personaje, clic derecho = interpolación (lineal/suave/escalón) o aceleración, doble clic en una fila de hueso crea un keyframe, `Ctrl+rueda` = zoom.
+- **Huesos**: cabeza, cuerpo, brazos y piernas con rotación X/Y/Z por keyframe, aditiva sobre la marcha procedural. Panel *Pose* con deslizadores: mueve el cabezal y ajusta.
+- **Movimiento personalizable** (panel *Movimiento del personaje*): velocidad de andar/correr/saltar, frecuencia y amplitud de pasos, balanceo de brazos, inclinación, rebote, altura de salto, tiempo de giro. Cada keyframe de movimiento puede sobrescribir amplitud/frecuencia/inclinación/salto/aceleración, fijar hacia dónde mira y cambiar su velocidad (b/s).
+- **Texturas**: la hierba se tiñe según el bioma (selector en la barra superior); materiales con transparencia para antorchas, palanca, polvo, puertas y trampillas.
+- Tests: `node test/redstone.test.js` y `node test/characters.test.js`.

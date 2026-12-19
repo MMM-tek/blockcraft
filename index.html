@@ -54,22 +54,34 @@
         <h4 data-i18n="char.animate"></h4>
         <label class="field"><span data-i18n="char.wpAnim"></span><select id="wpAnim"></select></label>
         <p class="hint" data-i18n="char.animHint"></p>
+        <h4 data-i18n="pose.title"></h4>
+        <div class="row"><select id="poseBone"></select><button id="btnKeyPose" data-i18n="pose.key"></button></div>
+        <div id="poseSliders"></div>
+        <p class="hint" data-i18n="pose.hint"></p>
         <div id="kfPanel" hidden>
-          <h4 data-i18n="kf.title"></h4>
-          <div class="grid2">
+          <h4 id="kfTitle"></h4>
+          <div id="kfMove" class="grid2">
             <label class="field"><span data-i18n="kf.time"></span><input type="number" id="kfTime" step="0.05" min="0"></label>
             <label class="field"><span data-i18n="kf.anim"></span><select id="kfAnim"></select></label>
             <label class="field"><span>X</span><input type="number" id="kfX" step="0.5"></label>
             <label class="field"><span>Y</span><input type="number" id="kfY" step="0.5"></label>
             <label class="field"><span>Z</span><input type="number" id="kfZ" step="0.5"></label>
-            <label class="field"><span>Head X</span><input type="number" id="kfHeadX" step="0.1" value="0"></label>
-            <label class="field"><span>ArmL X</span><input type="number" id="kfArmLX" step="0.1" value="0"></label>
-            <label class="field"><span>ArmR X</span><input type="number" id="kfArmRX" step="0.1" value="0"></label>
-            <label class="field"><span>LegL X</span><input type="number" id="kfLegLX" step="0.1" value="0"></label>
-            <label class="field"><span>LegR X</span><input type="number" id="kfLegRX" step="0.1" value="0"></label>
+            <label class="field"><span data-i18n="kf.speed"></span><input type="number" id="kfSpeed" step="0.1" min="0.1"></label>
+            <div id="kfExtra" class="grid2 span2"></div>
+          </div>
+          <div id="kfBone" class="grid2">
+            <label class="field"><span data-i18n="kf.time"></span><input type="number" id="kbTime" step="0.05" min="0"></label>
+            <label class="field"><span data-i18n="kf.interp"></span><select id="kbInterp"></select></label>
+            <label class="field"><span>X°</span><input type="number" id="kbX" step="5"></label>
+            <label class="field"><span>Y°</span><input type="number" id="kbY" step="5"></label>
+            <label class="field"><span>Z°</span><input type="number" id="kbZ" step="5"></label>
           </div>
           <button id="btnDelKf" class="danger" data-i18n="kf.delete"></button>
         </div>
+        <h4 data-i18n="gait.title"></h4>
+        <p class="hint" data-i18n="gait.hint"></p>
+        <div id="gaitGrid" class="grid2"></div>
+        <button id="btnGaitReset" data-i18n="gait.reset"></button>
       </div>
     </div>
   </aside>

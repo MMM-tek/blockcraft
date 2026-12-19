@@ -150,7 +150,7 @@
       if (anim === 'idle' || anim === 'wave') pos = [last.x, last.y, last.z]; // se queda donde está
       if (!pos) return;
       const dist = Math.hypot(pos[0] - last.x, pos[2] - last.z);
-      let dur = anim === 'idle' ? 1 : anim === 'wave' ? 2 : anim === 'jump' ? Math.max(0.6, dist / BC.SPEED.jump) : Math.max(0.3, dist / BC.SPEED[anim]);
+      let dur = anim === 'idle' ? 1 : anim === 'wave' ? 2 : anim === 'jump' ? Math.max(0.6, dist / BC.speedOf(ch, 'jump')) : Math.max(0.3, dist / BC.speedOf(ch, anim));
       const t = Math.round((last.t + dur) * 20) / 20;
       ch.kfs.push({ t, x: pos[0], y: pos[1], z: pos[2], anim });
       this.selKf = { ch: ch.id, i: ch.kfs.length - 1 }; this.ensureDuration(t);
@@ -205,6 +205,7 @@
     },
     updateUi() {
       const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+      this.refreshPose();
       set('btnPlay', this.playing ? '⏸' : '▶');
       set('timeLabel', `${(this.tick / 20).toFixed(2)}s · tick ${this.tick}`);
       const live = this.mode === 'edit' && this.live, badge = $('modeLabel');
@@ -237,7 +238,6 @@
       this.selChar = this.chars.length ? this.chars[0].id : null; this.selKf = null;
       this.refreshChars(); this.timeline.sig = ''; this.resim();
     },
-    selectChar(id) { this.selChar = id; this.selKf = null; this.refreshChars(); this.timeline.sig = ''; this.tlDirty = true; },
     refreshList() {
       const ul = $('charList'); ul.innerHTML = '';
       if (!this.chars.length) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = this.tr('char.empty'); ul.appendChild(li); }
@@ -258,33 +258,109 @@
       }
       this.refreshKf(); this.view && this.view.syncCharacters(this.chars, this.selChar);
     },
+    /** Panel del keyframe seleccionado (movimiento o hueso) + panel de pose/marcha */
     refreshKf() {
-      const sk = this.selKf, ch = sk && this.char(sk.ch), k = ch && ch.kfs[sk.i];
-      $('kfPanel').hidden = !k; if (!k) return;
-      $('kfTime').value = k.t.toFixed(2); $('kfAnim').value = k.anim; $('kfX').value = k.x.toFixed(2); $('kfY').value = k.y.toFixed(2); $('kfZ').value = k.z.toFixed(2);
-      $('kfAnim').disabled = sk.i === 0;
-      const L = k.limbs || {};
-      $('kfHeadX').value = (L.headX || 0).toFixed(2);
-      $('kfArmLX').value = (L.armLX || 0).toFixed(2);
-      $('kfArmRX').value = (L.armRX || 0).toFixed(2);
-      $('kfLegLX').value = (L.legLX || 0).toFixed(2);
-      $('kfLegRX').value = (L.legRX || 0).toFixed(2);
+      const tl = this.timeline, o = tl && tl.single(), L = o && tl.locate(o);
+      $('kfPanel').hidden = !L; if (L) {
+        const mv = L.bone === 'move';
+        $('kfMove').hidden = !mv; $('kfBone').hidden = mv;
+        $('kfTitle').textContent = this.tr(mv ? 'kf.titleMove' : 'kf.titleBone') + (mv ? '' : ' · ' + this.tr('bone.' + L.bone));
+        $('btnDelKf').hidden = mv && L.i === 0;
+        if (mv) {
+          const k = o, prev = L.i > 0 ? L.ch.kfs[L.i - 1] : null;
+          $('kfTime').value = k.t.toFixed(2); $('kfAnim').value = k.anim; $('kfX').value = k.x.toFixed(2); $('kfY').value = k.y.toFixed(2); $('kfZ').value = k.z.toFixed(2);
+          $('kfAnim').disabled = L.i === 0; $('kfTime').disabled = L.i === 0;
+          const dist = prev ? Math.hypot(k.x - prev.x, k.z - prev.z) : 0;
+          $('kfSpeed').disabled = !prev || dist < 0.01 || k.anim === 'jump'; $('kfSpeed').value = prev && dist >= 0.01 ? (dist / Math.max(1e-6, k.t - prev.t)).toFixed(2) : '';
+          const P = k.p || {}, G = BC.gaitOf(L.ch);
+          $('kfEase').value = P.ease || 'linear';
+          $('kfFace').value = k.face != null ? k.face : '';
+          $('kfAmp').value = (P.amp != null ? P.amp : (k.anim === 'run' ? G.runAmp : G.walkAmp)).toFixed(2); $('kfStride').value = (P.stride != null ? P.stride : G.stride).toFixed(2);
+          $('kfLean').value = (P.lean != null ? P.lean : G.lean).toFixed(2); $('kfJumpH').value = (P.jumpH != null ? P.jumpH : G.jumpH).toFixed(2);
+        } else {
+          $('kbTime').value = o.t.toFixed(2); $('kbInterp').value = o.interp || 'linear';
+          $('kbX').value = (o.rx || 0).toFixed(1); $('kbY').value = (o.ry || 0).toFixed(1); $('kbZ').value = (o.rz || 0).toFixed(1);
+        }
+      }
+      this.poseSig = ''; this.refreshPose(true); this.refreshGait();
     },
+    /** Deslizadores de pose: valor evaluado del hueso en la posición del cabezal */
+    refreshPose(force) {
+      const ch = this.char(this.selChar), box = $('poseSliders'); if (!box) return;
+      const sig = [this.selChar, this.selBone, this.mode === 'timeline' ? this.tick : 0, this.poseRev].join('|');
+      if (!force && sig === this.poseSig) return; this.poseSig = sig;
+      $('poseBone').value = this.selBone;
+      const v = ch ? (BC.evalTrack((ch.bones || {})[this.selBone], this.nowSec()) || [0, 0, 0]) : [0, 0, 0];
+      box.querySelectorAll('.pose-row').forEach((row, i) => {
+        const r = row.querySelector('input[type=range]'), n = row.querySelector('input[type=number]');
+        if (document.activeElement !== r && document.activeElement !== n) { r.value = v[i]; n.value = (+v[i]).toFixed(1); }
+      });
+    },
+    refreshGait() {
+      const ch = this.char(this.selChar); if (!ch) return; const G = BC.gaitOf(ch);
+      document.querySelectorAll('#gaitGrid input').forEach((el) => { if (document.activeElement !== el) el.value = (+G[el.dataset.g]).toFixed(2); });
+    },
+    buildAnimUI() {
+      const mkSel = (id, vals, pre) => { const el = $(id); el.innerHTML = ''; vals.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = this.tr(pre + v); el.appendChild(o); }); };
+      mkSel('poseBone', BC.BONES, 'bone.'); mkSel('kbInterp', BC.INTERPS, 'interp.');
+      const ex = $('kfExtra'); if (!ex.children.length) {
+        ex.innerHTML = '<label class="field span2"><span data-i18n="kf.ease"></span><select id="kfEase"></select></label>' +
+          [['kfAmp', 'kf.amp', 0.05], ['kfStride', 'kf.stride', 0.2], ['kfLean', 'kf.lean', 0.05], ['kfJumpH', 'kf.jumpH', 0.1]].map(([id, k, st]) => `<label class="field"><span data-i18n="${k}"></span><input type="number" id="${id}" step="${st}"></label>`).join('') +
+          '<label class="field"><span data-i18n="kf.face"></span><input type="number" id="kfFace" step="15" placeholder="auto"></label>';
+      }
+      mkSel('kfEase', BC.EASES, 'ease.');
+      const sl = $('poseSliders'); if (!sl.children.length) ['X', 'Y', 'Z'].forEach((ax) => {
+        const row = document.createElement('div'); row.className = 'pose-row'; row.dataset.ax = ax;
+        row.innerHTML = `<span>${ax}°</span><input type="range" min="-180" max="180" step="1" value="0"><input type="number" step="1" value="0">`; sl.appendChild(row);
+      });
+      const gg = $('gaitGrid'); if (!gg.children.length) Object.keys(BC.GAIT).forEach((g) => {
+        const l = document.createElement('label'); l.className = 'field'; l.innerHTML = `<span data-i18n="gait.${g}"></span><input type="number" step="0.05" data-g="${g}">`; gg.appendChild(l);
+      });
+      BC.i18n.apply();
+    },
+    bindAnimUI() {
+      const SNAP = 0.05; this.buildAnimUI();
+      const ch = () => this.char(this.selChar), tl = this.timeline, num = (e, d = 0) => { const v = parseFloat(e.target.value); return isNaN(v) ? d : v; };
+      $('poseBone').onchange = (e) => { this.selBone = e.target.value; this.timeline.sig = ''; this.poseSig = ''; this.tlDirty = true; };
+      const setPose = (ax, val) => { const c = ch(); if (!c) return; const cur = (BC.evalTrack((c.bones || {})[this.selBone], this.nowSec()) || [0, 0, 0]).slice(); cur['XYZ'.indexOf(ax)] = val; tl.addBoneKey(c, this.selBone, this.nowSec(), cur); };
+      $('poseSliders').querySelectorAll('.pose-row').forEach((row) => {
+        const r = row.querySelector('input[type=range]'), n = row.querySelector('input[type=number]');
+        r.oninput = () => { n.value = r.value; setPose(row.dataset.ax, +r.value); };
+        n.onchange = () => { r.value = n.value; setPose(row.dataset.ax, parseFloat(n.value) || 0); };
+      });
+      $('btnKeyPose').onclick = () => { const c = ch(); if (c) tl.addBoneKey(c, this.selBone, this.nowSec()); };
+      document.querySelectorAll('#gaitGrid input').forEach((el) => (el.onchange = (e) => { const c = ch(); if (!c) return; c.gait = c.gait || {}; c.gait[el.dataset.g] = num(e, BC.GAIT[el.dataset.g]); this.poseRev++; this.tlDirty = true; this.resim(); }));
+      $('btnGaitReset').onclick = () => { const c = ch(); if (c) { c.gait = {}; this.refreshGait(); this.resim(); } };
+      // keyframe de hueso
+      const bk = () => this.timeline.single();
+      $('kbTime').onchange = (e) => { const k = bk(); if (!k) return; k.t = Math.max(0, tl.snap(num(e))); this.chars.forEach((c) => tl.normalize(c)); this.keysChanged(); };
+      $('kbInterp').onchange = (e) => { const k = bk(); if (k) { k.interp = e.target.value; this.keysChanged(); } };
+      [['kbX', 'rx'], ['kbY', 'ry'], ['kbZ', 'rz']].forEach(([id, f]) => ($(id).onchange = (e) => { const k = bk(); if (k) { k[f] = num(e); this.keysChanged(); } }));
+      // keyframe de movimiento: parámetros de marcha
+      const mv = () => { const o = bk(), L = o && tl.locate(o); return L && L.bone === 'move' && L.i > 0 ? o : null; };
+      $('kfEase').onchange = (e) => { const k = mv(); if (k) { (k.p = k.p || {}).ease = e.target.value; this.keysChanged(); } };
+      [['kfAmp', 'amp'], ['kfStride', 'stride'], ['kfLean', 'lean'], ['kfJumpH', 'jumpH']].forEach(([id, f]) => ($(id).onchange = (e) => { const k = mv(); if (k) { (k.p = k.p || {})[f] = num(e); this.keysChanged(); } }));
+      $('kfFace').onchange = (e) => { const k = mv(); if (!k) return; const v = parseFloat(e.target.value); if (isNaN(v)) delete k.face; else k.face = v; this.keysChanged(); };
+      // velocidad: recalcula el tiempo del keyframe y desplaza los siguientes
+      $('kfSpeed').onchange = (e) => {
+        const k = mv(), L = k && tl.locate(k); if (!k) return; const prev = L.ch.kfs[L.i - 1], sp = Math.max(0.1, num(e, 1));
+        const dist = Math.hypot(k.x - prev.x, k.z - prev.z), nt = Math.max(prev.t + SNAP, tl.snap(prev.t + dist / sp)), d = nt - k.t;
+        for (let j = L.i; j < L.ch.kfs.length; j++) L.ch.kfs[j].t = +(L.ch.kfs[j].t + d).toFixed(3);
+        this.keysChanged();
+      };
+    },
+    selectChar(id) { this.selChar = id; this.selKf = null; this.refreshChars(); this.timeline.sig = ''; this.tlDirty = true; },
     applySkin() {
       const ch = this.char(this.selChar); if (!ch) return;
       ch.skin = { type: 'preset', skin: $('colSkin').value, hair: $('colHair').value, shirt: $('colShirt').value, pants: $('colPants').value };
       this.view.refreshSkin(ch); this.refreshList();
     },
     /* Timeline → app */
-    selectKf(chId, i) { this.selChar = chId; this.selKf = { ch: chId, i }; this.selEvent = null; this.refreshChars(); this.timeline.sig = ''; this.tlDirty = true; },
-    selectEvent(i) { this.selEvent = i; this.selKf = null; this.refreshKf(); this.tlDirty = true; },
-    dragKf(chId, i, t) { const ch = this.char(chId); ch.kfs[i].t = t; this.ensureDuration(t); this.refreshKf(); this.tlDirty = true; },
-    dropKf() { this.resim(); },
-    afterKfEdit() { const sk = this.selKf, ch = sk && this.char(sk.ch); if (ch) this.ensureDuration(ch.kfs[ch.kfs.length - 1].t); this.resim(); this.refreshKf(); this.tlDirty = true; },
+    selectEvent(i) { this.selEvent = i; this.timeline.sel.clear(); this.refreshKf(); this.tlDirty = true; },
+    afterKfEdit() { this.keysChanged(); },
     deleteSelected() {
-      if (this.selEvent != null && this.events[this.selEvent]) { this.events.splice(this.selEvent, 1); this.selEvent = null; this.resim(); return; }
-      const sk = this.selKf, ch = sk && this.char(sk.ch);
-      if (ch && ch.kfs.length > 1) { ch.kfs.splice(sk.i, 1); this.selKf = null; this.refreshKf(); this.timeline.sig = ''; this.resim(); }
+      if (this.selEvent != null && this.events[this.selEvent]) { this.events.splice(this.selEvent, 1); this.selEvent = null; this.resim(); this.tlDirty = true; return; }
+      this.timeline.deleteSel();
     },
 
     /* ============ Eventos DOM ============ */
@@ -320,7 +396,7 @@
       fillBiomes(); this.fillBiomes = fillBiomes;
       sb.onchange = () => BC.setBiome(sb.value);
       BC.onTexturesChanged = () => { this.buildPalette(); BC.i18n.apply(); this.setTool(this.tool); };
-      $('selLang').onchange = (e) => { BC.i18n.set(e.target.value); this.fillBiomes(); this.fillSelects(); this.refreshChars(); this.timeline.sig = ''; this.setTool(this.tool); this.updateRotLabel(); this.tlDirty = true; };
+      $('selLang').onchange = (e) => { BC.i18n.set(e.target.value); this.buildAnimUI(); this.fillBiomes(); this.fillSelects(); this.refreshChars(); this.timeline.sig = ''; this.setTool(this.tool); this.updateRotLabel(); this.tlDirty = true; };
       $('btnHelp').onclick = () => $('dlgHelp').showModal();
       $('helpClose').onclick = () => $('dlgHelp').close();
 
@@ -352,16 +428,7 @@
         k.t = BC.clamp(parseFloat(e.target.value) || 0, lo, hi); this.afterKfEdit(); };
       $('kfAnim').onchange = (e) => { const k = kf(); if (k) { k.anim = e.target.value; this.afterKfEdit(); } };
       [['kfX', 'x'], ['kfY', 'y'], ['kfZ', 'z']].forEach(([id, f]) => ($(id).onchange = (e) => { const k = kf(); if (k) { k[f] = parseFloat(e.target.value) || 0; this.afterKfEdit(); } }));
-      const limbIds = ['kfHeadX', 'kfArmLX', 'kfArmRX', 'kfLegLX', 'kfLegRX'];
-      const limbKeys = ['headX', 'armLX', 'armRX', 'legLX', 'legRX'];
-      limbIds.forEach((id, idx) => {
-        $(id).onchange = (e) => {
-          const k = kf(); if (!k) return;
-          if (!k.limbs) k.limbs = {};
-          k.limbs[limbKeys[idx]] = parseFloat(e.target.value) || 0;
-          this.afterKfEdit();
-        };
-      });
+      this.bindAnimUI();
       $('btnDelKf').onclick = () => this.deleteSelected();
 
       // Proyecto

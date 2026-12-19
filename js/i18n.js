@@ -5,6 +5,14 @@
   const BC = (root.BC = root.BC || {});
 
   const ES = {
+    'tl.move': 'Movimiento', 'tl.redstone': 'Redstone', 'tl.addKey': 'Añadir keyframe en el cabezal', 'tl.duplicate': 'Duplicar en el cabezal',
+    'bone.head': 'Cabeza', 'bone.body': 'Cuerpo', 'bone.armL': 'Brazo izq.', 'bone.armR': 'Brazo der.', 'bone.legL': 'Pierna izq.', 'bone.legR': 'Pierna der.',
+    'interp.linear': 'Interpolación: lineal', 'interp.smooth': 'Interpolación: suave', 'interp.step': 'Interpolación: escalón',
+    'ease.linear': 'Aceleración: constante', 'ease.in': 'Aceleración: arranca lento', 'ease.out': 'Aceleración: frena al final', 'ease.inout': 'Aceleración: suave',
+    'kf.speed': 'Velocidad (b/s)', 'kf.interp': 'Interpolación', 'kf.ease': 'Aceleración', 'kf.amp': 'Amplitud pasos', 'kf.stride': 'Frecuencia pasos', 'kf.lean': 'Inclinación', 'kf.jumpH': 'Altura salto', 'kf.face': 'Mirar a (°)', 'kf.titleMove': 'Keyframe de movimiento', 'kf.titleBone': 'Keyframe de hueso',
+    'pose.title': 'Pose (huesos)', 'pose.key': 'Keyframe aquí', 'pose.hint': 'Mueve el cabezal y ajusta los deslizadores: se crea un keyframe en ese instante. Doble clic en una fila de hueso del timeline también crea uno.',
+    'gait.title': 'Movimiento del personaje', 'gait.hint': 'Valores por defecto de este personaje; cada keyframe de movimiento puede sobrescribir amplitud, frecuencia, inclinación, salto y aceleración.', 'gait.reset': 'Restablecer valores',
+    'gait.walkSpeed': 'Velocidad andar (b/s)', 'gait.runSpeed': 'Velocidad correr (b/s)', 'gait.jumpSpeed': 'Velocidad salto (b/s)', 'gait.stride': 'Frecuencia pasos', 'gait.walkAmp': 'Amplitud andar', 'gait.runAmp': 'Amplitud correr', 'gait.armSwing': 'Balanceo brazos', 'gait.lean': 'Inclinación al correr', 'gait.bob': 'Rebote al correr', 'gait.jumpH': 'Altura de salto', 'gait.turn': 'Giro (s)', 't.copied': 'Keyframes copiados',
     new: 'Nuevo', save: 'Guardar', load: 'Cargar', export: 'Exportar', vanilla: 'Texturas Vanilla', 'biome.tip': 'Bioma (tinte de la hierba)', 'biome.plains': 'Llanura', 'biome.forest': 'Bosque', 'biome.taiga': 'Taiga', 'biome.savanna': 'Sabana', 'biome.jungle': 'Jungla', 'biome.swamp': 'Pantano', 'biome.badlands': 'Mesa', 'biome.snowy': 'Nevado', live: 'Redstone en vivo', grid: 'Rejilla', signals: 'Ver señal', help: 'Ayuda',
     'live.tip': 'Con el timeline en 0, el redstone se simula en tiempo real mientras editas',
     'signals.tip': 'Muestra el nivel de señal (0-15) sobre cada polvo de redstone',
@@ -53,6 +61,14 @@
   };
 
   const EN = {
+    'tl.move': 'Movement', 'tl.redstone': 'Redstone', 'tl.addKey': 'Add keyframe at playhead', 'tl.duplicate': 'Duplicate at playhead',
+    'bone.head': 'Head', 'bone.body': 'Body', 'bone.armL': 'Left arm', 'bone.armR': 'Right arm', 'bone.legL': 'Left leg', 'bone.legR': 'Right leg',
+    'interp.linear': 'Interpolation: linear', 'interp.smooth': 'Interpolation: smooth', 'interp.step': 'Interpolation: step',
+    'ease.linear': 'Easing: constant', 'ease.in': 'Easing: slow start', 'ease.out': 'Easing: slow end', 'ease.inout': 'Easing: smooth',
+    'kf.speed': 'Speed (b/s)', 'kf.interp': 'Interpolation', 'kf.ease': 'Easing', 'kf.amp': 'Step amplitude', 'kf.stride': 'Step frequency', 'kf.lean': 'Lean', 'kf.jumpH': 'Jump height', 'kf.face': 'Face (°)', 'kf.titleMove': 'Movement keyframe', 'kf.titleBone': 'Bone keyframe',
+    'pose.title': 'Pose (bones)', 'pose.key': 'Keyframe here', 'pose.hint': 'Move the playhead and drag the sliders: a keyframe is created at that moment. Double-clicking a bone row in the timeline also creates one.',
+    'gait.title': 'Character movement', 'gait.hint': 'Defaults for this character; each movement keyframe can override amplitude, frequency, lean, jump and easing.', 'gait.reset': 'Reset values',
+    'gait.walkSpeed': 'Walk speed (b/s)', 'gait.runSpeed': 'Run speed (b/s)', 'gait.jumpSpeed': 'Jump speed (b/s)', 'gait.stride': 'Step frequency', 'gait.walkAmp': 'Walk amplitude', 'gait.runAmp': 'Run amplitude', 'gait.armSwing': 'Arm swing', 'gait.lean': 'Run lean', 'gait.bob': 'Run bounce', 'gait.jumpH': 'Jump height', 'gait.turn': 'Turn time (s)', 't.copied': 'Keyframes copied',
     new: 'New', save: 'Save', load: 'Load', export: 'Export', vanilla: 'Vanilla Textures', 'biome.tip': 'Biome (grass tint)', 'biome.plains': 'Plains', 'biome.forest': 'Forest', 'biome.taiga': 'Taiga', 'biome.savanna': 'Savanna', 'biome.jungle': 'Jungle', 'biome.swamp': 'Swamp', 'biome.badlands': 'Badlands', 'biome.snowy': 'Snowy', live: 'Live redstone', grid: 'Grid', signals: 'Show signal', help: 'Help',
     'live.tip': 'With the timeline at 0, redstone is simulated in real time while you edit',
     'signals.tip': 'Show the signal strength (0-15) above each redstone dust',

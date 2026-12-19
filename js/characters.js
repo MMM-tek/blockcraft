@@ -5,9 +5,29 @@
 (function (root) {
   const BC = (root.BC = root.BC || {});
 
-  /** Velocidades (bloques/s) para calcular el tiempo al añadir puntos */
+  /** Velocidades por defecto (bloques/s). Cada personaje puede cambiarlas en ch.gait */
   BC.SPEED = { walk: 4.3, run: 8, jump: 3.5, wave: 0, idle: 0 };
   BC.ANIMS = ['walk', 'run', 'jump', 'idle', 'wave'];
+  /** Parámetros de marcha personalizables (por personaje; cada keyframe puede sobreescribir amp/stride/lean/jumpH/ease) */
+  BC.GAIT = { walkSpeed: 4.3, runSpeed: 8, jumpSpeed: 3.5, stride: 4.2, walkAmp: 0.75, runAmp: 1.1, armSwing: 0.87, lean: 0.18, bob: 0.06, jumpH: 1.0, turn: 0.2 };
+  BC.BONES = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
+  BC.EASES = ['linear', 'in', 'out', 'inout'];
+  BC.INTERPS = ['linear', 'smooth', 'step'];
+  const easeFn = { linear: (u) => u, in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), inout: (u) => u * u * (3 - 2 * u) };
+  BC.gaitOf = (ch) => Object.assign({}, BC.GAIT, ch.gait || {});
+  /** Velocidad (b/s) de un tipo de movimiento para un personaje */
+  BC.speedOf = (ch, anim) => { const g = BC.gaitOf(ch); return anim === 'walk' ? g.walkSpeed : anim === 'run' ? g.runSpeed : anim === 'jump' ? g.jumpSpeed : 0; };
+  /** Evalúa una pista de hueso [{t,rx,ry,rz,interp}] → [rx,ry,rz] en grados (o null si vacía) */
+  BC.evalTrack = (tr, t) => {
+    if (!tr || !tr.length) return null;
+    if (t <= tr[0].t) return [tr[0].rx || 0, tr[0].ry || 0, tr[0].rz || 0];
+    const L = tr[tr.length - 1]; if (t >= L.t) return [L.rx || 0, L.ry || 0, L.rz || 0];
+    let i = 0; while (tr[i + 1].t <= t) i++;
+    const a = tr[i], b = tr[i + 1]; let u = (t - a.t) / (b.t - a.t);
+    if (a.interp === 'step') u = 0; else if (a.interp === 'smooth') u = u * u * (3 - 2 * u);
+    return ['rx', 'ry', 'rz'].map((f) => (a[f] || 0) + ((b[f] || 0) - (a[f] || 0)) * u);
+  };
+  const lerpAng = (a, b, u) => { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * u; };
 
   /* ---------- Datos ---------- */
   BC.SKIN_PRESETS = [
@@ -22,32 +42,39 @@
     const p = BC.SKIN_PRESETS[preset % BC.SKIN_PRESETS.length];
     return {
       id, name: `${p.name} ${id}`, skin: { type: 'preset', skin: p.skin, hair: p.hair, shirt: p.shirt, pants: p.pants },
-      kfs: [{ t: 0, x, y, z, anim: 'idle' }],
+      kfs: [{ t: 0, x, y, z, anim: 'idle' }], gait: {}, bones: {},
     };
   };
 
   /* ---------- Pose a partir de keyframes ----------
    * El keyframe i define cómo se llega a su posición desde el i-1 (anim del tramo).
-   * Devuelve { x,y,z,yaw, anim, phase, speed, use, limbs } */
+   * kf.p = { amp, stride, lean, jumpH, ease } sobreescribe la marcha del personaje en ese tramo.
+   * Devuelve { x,y,z,yaw, anim, phase, speed, use, jt, g (marcha efectiva), bones {hueso:[rx,ry,rz] rad} } */
   BC.charPose = (ch, ts, events) => {
-    const k = ch.kfs, n = k.length;
-    const out = { x: k[0].x, y: k[0].y, z: k[0].z, yaw: ch.yaw0 || 0, anim: 'idle', phase: 0, speed: 0, use: 0, jt: 0, limbs: null };
+    const k = ch.kfs, n = k.length, G = BC.gaitOf(ch);
+    const out = { x: k[0].x, y: k[0].y, z: k[0].z, yaw: ch.yaw0 || 0, anim: 'idle', phase: 0, speed: 0, use: 0, jt: 0, g: G, bones: null };
     let yaw = out.yaw, dist = 0;
     for (let i = 1; i < n; i++) {
-      const a = k[i - 1], b = k[i];
+      const a = k[i - 1], b = k[i], P = b.p || {};
       const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
-      if (len > 0.01) yaw = Math.atan2(dx, dz);
-      if (ts >= b.t) { if (b.anim === 'walk' || b.anim === 'run') dist += len; out.x = b.x; out.y = b.y; out.z = b.z; if (b.limbs) out.limbs = b.limbs; continue; }
+      const prevYaw = yaw;
+      let target = yaw;
+      if (len > 0.01) target = Math.atan2(dx, dz); else if (b.face != null) target = b.face * Math.PI / 180;
+      const eff = Object.assign({}, G); for (const f of ['stride', 'lean', 'jumpH']) if (P[f] != null) eff[f] = P[f];
+      const ampKey = b.anim === 'run' ? 'runAmp' : 'walkAmp'; if (P.amp != null) eff[ampKey] = P.amp;
+      const ease = easeFn[P.ease] || easeFn.linear;
+      const walky = b.anim === 'walk' || b.anim === 'run';
+      if (ts >= b.t) { if (walky) dist += len * eff.stride / G.stride; out.x = b.x; out.y = b.y; out.z = b.z; yaw = target; continue; }
       if (ts > a.t) {
-        const u = (ts - a.t) / Math.max(1e-6, b.t - a.t);
-        out.x = a.x + dx * u; out.z = a.z + dz * u; out.y = a.y + (b.y - a.y) * u;
-        if (b.limbs) out.limbs = b.limbs;
+        const u0 = (ts - a.t) / Math.max(1e-6, b.t - a.t), u = ease(u0);
+        out.x = a.x + dx * u; out.z = a.z + dz * u; out.y = a.y + (b.y - a.y) * u; out.g = eff;
+        yaw = lerpAng(prevYaw, target, easeFn.inout(BC.clamp((ts - a.t) / Math.max(0.01, G.turn), 0, 1)));
         if (len > 0.01) {
-          if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u * Math.PI) * 1.0; out.jt = u; }
-          else { out.anim = b.anim === 'run' ? 'run' : 'walk'; dist += len * u; out.speed = len / Math.max(1e-6, b.t - a.t); }
+          if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u0 * Math.PI) * eff.jumpH; out.jt = u0; }
+          else { out.anim = b.anim === 'run' ? 'run' : 'walk'; dist += len * u * eff.stride / G.stride; out.speed = len / Math.max(1e-6, b.t - a.t); }
         } else if (b.anim === 'wave') out.anim = 'wave';
-        else if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u * Math.PI) * 1.0; out.jt = u; }
-      } else { out.x = a.x; out.y = a.y; out.z = a.z; if (a.limbs) out.limbs = a.limbs; }
+        else if (b.anim === 'jump') { out.anim = 'jump'; out.y += Math.sin(u0 * Math.PI) * eff.jumpH; out.jt = u0; }
+      } else { out.x = a.x; out.y = a.y; out.z = a.z; }
       break;
     }
     if (out.anim === 'idle' && n > 1) {
@@ -58,6 +85,10 @@
     if (events) for (const e of events) if (e.c === ch.id && e.k === 'use') {
       const dt = ts - e.t / 20;
       if (dt >= 0 && dt < 0.4) out.use = Math.sin((dt / 0.4) * Math.PI);
+    }
+    if (ch.bones) for (const b of BC.BONES) {
+      const v = BC.evalTrack(ch.bones[b], ts);
+      if (v) (out.bones = out.bones || {})[b] = v.map((d) => d * Math.PI / 180);
     }
     return out;
   };
@@ -112,14 +143,16 @@
       this.ch = ch; this.group = new THREE.Group();
       this.mat = new THREE.MeshLambertMaterial({ map: null, side: THREE.FrontSide });
       this.setSkin(ch.skin);
-      const mk = (geo, x, y, z) => { const m = new THREE.Mesh(geo, this.mat); m.position.set(x, y, z); this.group.add(m); return m; };
-      this.head = mk(limbGeo(8, 8, 8, 0, 0, false), 0, 28 / 16, 0); this.head.geometry.translate(0, 4 / 16, 0); this.head.position.y = 24 / 16;
-      this.body = mk(limbGeo(8, 12, 4, 16, 16, false), 0, 18 / 16, 0);
-      this.armR = mk(limbGeo(4, 12, 4, 40, 16, true), -6 / 16, 24 / 16, 0); // brazo derecho del personaje (-x)
-      this.armL = mk(limbGeo(4, 12, 4, 32, 48, true), 6 / 16, 24 / 16, 0);
-      this.legR = mk(limbGeo(4, 12, 4, 0, 16, true), -2 / 16, 12 / 16, 0);
-      this.legL = mk(limbGeo(4, 12, 4, 16, 48, true), 2 / 16, 12 / 16, 0);
-      this.pivot = new THREE.Group(); this.pivot.add(...this.group.children); this.group.add(this.pivot);
+      const mk = (parent, geo, x, y, z) => { const m = new THREE.Mesh(geo, this.mat); m.position.set(x, y, z); parent.add(m); return m; };
+      this.pivot = new THREE.Group(); this.group.add(this.pivot);
+      // Piernas cuelgan de la cadera (y=12px); el torso rota alrededor de la cadera y lleva cabeza y brazos
+      this.legR = mk(this.pivot, limbGeo(4, 12, 4, 0, 16, true), -2 / 16, 12 / 16, 0);
+      this.legL = mk(this.pivot, limbGeo(4, 12, 4, 16, 48, true), 2 / 16, 12 / 16, 0);
+      this.torso = new THREE.Group(); this.torso.position.set(0, 12 / 16, 0); this.pivot.add(this.torso);
+      this.body = mk(this.torso, limbGeo(8, 12, 4, 16, 16, false), 0, 6 / 16, 0);
+      this.head = mk(this.torso, limbGeo(8, 8, 8, 0, 0, false), 0, 12 / 16, 0); this.head.geometry.translate(0, 4 / 16, 0);
+      this.armR = mk(this.torso, limbGeo(4, 12, 4, 40, 16, true), -6 / 16, 12 / 16, 0); // brazo derecho del personaje (-x)
+      this.armL = mk(this.torso, limbGeo(4, 12, 4, 32, 48, true), 6 / 16, 12 / 16, 0);
       // marcador de selección
       this.ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.55, 24).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false }));
@@ -136,35 +169,23 @@
       this.tex.magFilter = THREE.NearestFilter; this.tex.minFilter = THREE.NearestFilter;
       this.mat.map = this.tex; this.mat.transparent = false; this.mat.needsUpdate = true;
     }
-    /** Aplica una pose (de charPose) */
+    /** Aplica una pose (de charPose): marcha procedural con los parámetros de ch.gait + huesos animados (aditivos) */
     update(p, time) {
-      const g = this.group; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
-      // Custom limb overrides take priority over preset anims
-      if (p.limbs) {
-        const L = p.limbs;
-        this.head.rotation.set(L.headX || 0, L.headY || 0, L.headZ || 0);
-        this.armL.rotation.set(L.armLX || 0, L.armLY || 0, L.armLZ || 0);
-        this.armR.rotation.set(L.armRX || 0, L.armRY || 0, L.armRZ || 0);
-        this.legL.rotation.set(L.legLX || 0, L.legLY || 0, L.legLZ || 0);
-        this.legR.rotation.set(L.legRX || 0, L.legRY || 0, L.legRZ || 0);
-        this.pivot.position.y = 0; this.pivot.rotation.x = 0;
-        return;
-      }
-      let la = 0, aa = 0, lean = 0, armUp = 0, legSpread = 0, bob = 0;
-      const sw = Math.sin(p.phase * 4.2);
-      if (p.anim === 'walk') { la = sw * 0.75; aa = -sw * 0.65; }
-      else if (p.anim === 'run') { la = sw * 1.1; aa = -sw * 1.0; lean = 0.18; bob = Math.abs(sw) * 0.06; }
-      else if (p.anim === 'jump') { armUp = 2.6; legSpread = 0.35; lean = -0.05; }
-      else if (p.anim === 'wave') armUp = 0;
-      else { aa = Math.sin(time * 1.6) * 0.04; }
-      this.pivot.position.y = bob; this.pivot.rotation.x = lean;
-      this.legR.rotation.x = la + legSpread * -1; this.legL.rotation.x = -la + legSpread;
-      this.legR.rotation.z = -legSpread * 0.5; this.legL.rotation.z = legSpread * 0.5;
-      this.armR.rotation.x = aa; this.armL.rotation.x = -aa;
-      this.armR.rotation.z = 0; this.armL.rotation.z = 0;
-      if (p.anim === 'jump') { this.armR.rotation.x = -armUp * 0.5; this.armL.rotation.x = -armUp * 0.5; this.armR.rotation.z = 0.3; this.armL.rotation.z = -0.3; }
-      if (p.anim === 'wave') { this.armL.rotation.x = 0; this.armL.rotation.z = -(2.5 + Math.sin(time * 10) * 0.35); }
+      const g = this.group, G = p.g || BC.GAIT; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
+      let la = 0, aa = 0, lean = 0, bob = 0, spread = 0;
+      const sw = Math.sin(p.phase * G.stride);
+      if (p.anim === 'walk') { la = sw * G.walkAmp; aa = -la * G.armSwing; }
+      else if (p.anim === 'run') { la = sw * G.runAmp; aa = -la * G.armSwing; lean = G.lean; bob = Math.abs(sw) * G.bob; }
+      else if (p.anim === 'jump') { spread = 0.35; lean = -0.05; }
+      else if (p.anim !== 'wave') aa = Math.sin(time * 1.6) * 0.04;
+      this.pivot.position.y = bob; this.torso.rotation.set(lean, 0, 0);
+      this.head.rotation.set(0, 0, 0);
+      this.legR.rotation.set(la - spread, 0, -spread * 0.5); this.legL.rotation.set(-la + spread, 0, spread * 0.5);
+      this.armR.rotation.set(aa, 0, 0); this.armL.rotation.set(-aa, 0, 0);
+      if (p.anim === 'jump') { this.armR.rotation.set(-1.3, 0, 0.3); this.armL.rotation.set(-1.3, 0, -0.3); }
+      if (p.anim === 'wave') this.armL.rotation.set(0, 0, -(2.5 + Math.sin(time * 10) * 0.35));
       if (p.use > 0) this.armR.rotation.x = -p.use * 1.6;
+      if (p.bones) for (const b of BC.BONES) { const v = p.bones[b]; if (!v) continue; const o = b === 'body' ? this.torso : this[b]; o.rotation.x += v[0]; o.rotation.y += v[1]; o.rotation.z += v[2]; }
     }
     setSelected(v) { this.ring.visible = v; }
     dispose() { this.tex && this.tex.dispose(); this.mat.dispose(); }
